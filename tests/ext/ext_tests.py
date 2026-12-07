@@ -320,7 +320,7 @@ def holds(got, want):
 def shot_usb(tag, ms, sends, flash, chip=None):
     d = os.path.join(A.out, tag)
     os.makedirs(d, exist_ok=True)
-    script = os.path.join(d, "usb_send.txt")
+    script = os.path.abspath(os.path.join(d, "usb_send.txt"))   # (the run starts in d)
     open(script, "w").write(sends)
     e = dict(os.environ, FM1_USB_SEND="@" + script, FM1_NO_PLAY="1", FM1_BENCH_KEYS="100:pot:512")
     cmd = [os.path.abspath(A.live), "--fwsc", os.path.abspath(A.fwsc), "--shot", str(ms), "--usb", "--flash", flash]
