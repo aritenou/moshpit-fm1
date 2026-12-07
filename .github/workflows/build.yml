@@ -138,6 +138,10 @@ jobs:
       - name: Host tests
         run: tests/run_tests.sh
 
+      - name: UI lint findings, readable from the log
+        if: always()
+        run: grep -h "^FIND" build/ui_new/report.txt build/ui_fm4/report.txt 2>/dev/null | head -80 || true
+
       - name: The splash screens, readable from the log
         if: always()
         run: python3 tools/ci/ppm_to_b64png.py build/ui_new/ppm/*splash*.ppm || true
