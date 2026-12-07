@@ -95,6 +95,19 @@ marked `MOSHPIT` in the source, and covered by the existing tests.
 5. If it stays dark: the chip's boot mode (USB device `WL80UBOOT`) — rescue tools are listed in
    docs/FELUCCA_README.md ("If the FM-1 does not start").
 
+## Community tests (CI job `community-tests`, tests/ext/)
+
+Run on every built package, with the tools pinned in `tests/ext/fetch.sh`:
+
+- **Adafruit's FM-1 Firmware Flasher** (`fm1proto.py`, a port of M-VAVE's WebUpdate.js): header, entry table and
+  every entry's CRC, the community identity, flash image size and alignment, the loader's own name.
+- **m-bootloader's package reader** (`fwsc.py`): an independent reading of the identity weave and the CRCs, so a
+  unit running the open bootloader accepts the package.
+- **fm1-emu** (`fm1-live --bench`), the package run unchanged: boots and plays on the original and the newer
+  UC25HQ80 flash chip, CPU headroom (lowest clock that still plays), a flaky second core, real timing
+  (`FM1_STRICT`), the autosave reaching the flash on both chips and booting from it, and a power cut in 5 places
+  of a flash write followed by a reboot.
+
 ## Upstream
 
 Pull Felucca releases regularly (`git remote add upstream https://github.com/hugelton/Felucca.git`); Moshpit's

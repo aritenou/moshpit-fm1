@@ -69,3 +69,40 @@ jobs:
             build/ui_new/*.png
             build/ui_new/report.txt
           if-no-files-found: ignore
+
+  # Tests from the wider FM-1 community, on the package the firmware job built (tests/ext/):
+  # Adafruit's flasher package rules, m-bootloader's package reader, and the fm1-emu emulator
+  # (both flash chips, real timing, a flaky second core, saves and power cuts).
+  community-tests:
+    needs: firmware
+    if: always() && needs.firmware.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the package
+        uses: actions/download-artifact@v4
+        with:
+          name: moshpit-fwsc
+          path: build
+
+      - name: Emulator's runtime libraries
+        run: sudo apt-get update && sudo apt-get install -y libasound2t64 libx11-6 libxkbcommon0 libxcursor1 libxrandr2 libxi6
+
+      - name: Fetch the community tools (pinned)
+        run: tests/ext/fetch.sh build/ext-tools
+
+      - name: Community tests
+        run: python3 -I tests/ext/ext_tests.py --fwsc build/felucca.fwsc --tools build/ext-tools --live build/ext-tools/fm1-live --out build/ext
+
+      - name: Summary
+        if: always()
+        run: cat build/ext/summary.txt >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Upload emulator runs (logs, audio, panels)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: community-tests
+          path: build/ext/
+          if-no-files-found: ignore
