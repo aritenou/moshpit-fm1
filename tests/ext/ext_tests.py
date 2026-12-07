@@ -382,9 +382,9 @@ def metal_tests():
         floors[name] = floor
         report(f"metal: {name}: CPU headroom, the lowest clock that still plays", True,
                f"{floor} MHz" if floor else "drops out at 240 MHz", info=True)
-        if ins and not A.quick:
+        if not A.quick:   # (with the INSERT OFF too: whether a dropout is AMP's or the setup's without it)
             r = bench(tag + "_strict", 12000, keys=play, flash=flash, env={"FM1_STRICT": "1"}, timeout=3600)
-            report(f"metal: {name}: FM1_STRICT (real cycles) plays without dropouts", played(r), desc(r))
+            report(f"metal: {name}: FM1_STRICT (real cycles) plays without dropouts", played(r), desc(r), info=not ins)
     for synth in ("riff", "heavy"):
         a = floors.get(next((k for k in floors if k.startswith(synth) and "AMP" in k), ""), None)
         o = floors.get(next((k for k in floors if k.startswith(synth) and "OFF" in k), ""), None)
