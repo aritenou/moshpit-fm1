@@ -39,10 +39,30 @@ jobs:
           TC="$(ls -d ~/.jieli/jieli-linux-toolchains-* | sort | tail -1)"
           ln -sfn "$(basename "$TC")" ~/.jieli/toolchain
 
+      # The build uses three files of the SDK: keep just those in the cache, so a flaky gitee.com
+      # (run 3: the clone cut off mid-transfer) only matters on the first run.
+      - name: Cache JieLi AC79 SDK files
+        id: sdk
+        uses: actions/cache@v4
+        with:
+          path: ~/fw-AC79_AIoT_SDK
+          key: ac79-sdk-V1.2.1-2023-12-13-files-v1
+
       - name: JieLi AC79 SDK (3 boot files, Apache-2.0)
+        if: steps.sdk.outputs.cache-hit != 'true'
         run: |
-          git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
-            https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK
+          for try in 1 2 3 4; do
+            rm -rf /tmp/sdk
+            if git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+                 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git /tmp/sdk; then break; fi
+            [ "$try" = 4 ] && exit 1
+            echo "clone failed (try $try), retrying in 30 s"; sleep 30
+          done
+          for f in cpu/wl82/tools/uboot.boot cpu/wl82/tools/cfg_tool.bin cpu/wl82/tools/cfg/eq_cfg_hw.bin; do
+            mkdir -p "$HOME/fw-AC79_AIoT_SDK/$(dirname "$f")"
+            cp "/tmp/sdk/$f" "$HOME/fw-AC79_AIoT_SDK/$f"
+          done
+          rm -rf /tmp/sdk
 
       - name: Build
         run: ./build.sh
