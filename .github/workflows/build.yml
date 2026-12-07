@@ -138,6 +138,10 @@ jobs:
       - name: Host tests
         run: tests/run_tests.sh
 
+      - name: The splash screens, readable from the log
+        if: always()
+        run: python3 tools/ci/ppm_to_b64png.py build/ui_new/ppm/*splash*.ppm || true
+
       - name: Upload test renders (drum / insert demos, UI PNGs)
         if: always()
         uses: actions/upload-artifact@v4

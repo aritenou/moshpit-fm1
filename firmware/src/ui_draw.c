@@ -1365,7 +1365,13 @@ static void draw_columns(void)
 #define SPL_X0 ((240u - SPL_SQ) / 2u)               /* its top-left on the screen (x and y) */
 #define SPL_PAD 16                                  /* the text's inset: left (its ink), top and bottom (the capitals) */
 #define SPL_PITCH 20                                /* line to line */
-static const char *const SPLASH_LINES[] = {"Felucca", FELUCCA_VERSION, "H\xFCgelton Instruments", "with community"};
+/* MOSHPIT: its name and version over Felucca's (the line under the name), the credit at the bottom; between the
+ * two bands a bar of blood with its drips (splash_blood) */
+#ifndef MOSHPIT_VERSION
+#define MOSHPIT_VERSION "v0.1"   /* Moshpit's own version (Felucca's is FELUCCA_VERSION, beside it on the splash) */
+#endif
+static const char *const SPLASH_LINES[] = {"MOSHPIT", MOSHPIT_VERSION " / " FELUCCA_VERSION, "Felucca by H\xFCgelton",
+                                           "with community"};
 /* a band of two lines, h tall, at y on the screen: the first line's top at ly; the two lines' capitals declared
  * against al0..al1 (mode: AL_V the band centred there, AL_B the last baseline on al1) */
 static void splash_band(uint32_t y, uint32_t h, int32_t ly, const char *const *l, uint32_t mode, int32_t al0,
@@ -1377,12 +1383,40 @@ static void splash_band(uint32_t y, uint32_t h, int32_t ly, const char *const *l
     cv_text_on(SPL_PAD, ly + SPL_PITCH, &AF_M, l[1], T_TEXT, T_RAISE);
     cv_blit(SPL_X0, y);
 }
+/* MOSHPIT: a jagged bar of the palette's red (T_REC: gray on GREY and MONO) across the square's middle, its top
+ * cut into teeth, drips hanging from it (one token: GREY and MONO stay gray). All of it inside the text's 16 px left inset, none of it
+ * in the two text bands (top, bottom: hb tall) */
+static void splash_blood(int32_t hb)
+{
+    /* drips: x in the square, length below the bar */
+    static const uint8_t DRIP[][2] = {{22, 9}, {35, 21}, {51, 6}, {66, 15}, {83, 25}, {99, 8}, {114, 18},
+                                      {131, 11}, {146, 23}};
+    static const uint8_t TOOTH[] = {4, 2, 5, 3, 1, 4, 2, 5, 3, 2, 4, 1, 3, 5, 2, 4, 3, 1};   /* the teeth's heights */
+    const int32_t x0 = SPL_X0 + SPL_PAD, w = SPL_SQ - 2 * SPL_PAD, mid = SPL_X0 + SPL_SQ / 2;
+    const int32_t top = mid - 12, bar = 7;
+    uint32_t k;
+    if (top - 6 < SPL_X0 + hb || mid + 26 + 4 > SPL_X0 + SPL_SQ - hb)
+        return;                                       /* (a font too tall to leave it room: no bar) */
+    lcd_fill((uint32_t)x0, (uint32_t)top, (uint32_t)w, (uint32_t)bar, T_REC);
+    for (k = 0; k < sizeof TOOTH; k++) {              /* the teeth: 8 px wide steps of the bar's top */
+        uint32_t tx = (uint32_t)x0 + k * 8u, tw = k + 1u < sizeof TOOTH ? 8u : (uint32_t)(x0 + w) - tx;
+        if (tx >= (uint32_t)(x0 + w))
+            break;
+        lcd_fill(tx + 2u, (uint32_t)(top - TOOTH[k]), tw > 4u ? tw - 4u : tw, TOOTH[k], T_REC);
+    }
+    for (k = 0; k < sizeof DRIP / sizeof DRIP[0]; k++) {   /* the drips: a 3 px stem, a 5 px drop at its end */
+        uint32_t dx = (uint32_t)SPL_X0 + DRIP[k][0], len = DRIP[k][1];
+        lcd_fill(dx, (uint32_t)(top + bar), 3u, len, T_REC);
+        lcd_fill(dx - 1u, (uint32_t)(top + bar) + len, 5u, 4u, T_REC);
+    }
+}
 static void draw_splash(void)
 {
     int32_t h = SPL_PAD - AF_M_CAP_Y + SPL_PITCH + AF_M.h;     /* a band: its two lines, the descenders in */
     int32_t lb = h - SPL_PAD - AF_M_CAP_H - AF_M_CAP_Y;         /* the bottom band's last line: its top */
     lcd_fill(0, 0, 240, 240, T_BG);
     lcd_fill(SPL_X0, SPL_X0, SPL_SQ, SPL_SQ, T_RAISE);
+    splash_blood(h);                                    /* MOSHPIT */
     splash_band(SPL_X0, (uint32_t)h, SPL_PAD - AF_M_CAP_Y, SPLASH_LINES, AL_V, SPL_PAD,
                 SPL_PAD + SPL_PITCH + AF_M_CAP_H, "splash name + version SPL_PAD from the top");
     splash_band(SPL_X0 + SPL_SQ - (uint32_t)h, (uint32_t)h, lb - SPL_PITCH, SPLASH_LINES + 2, AL_B, 0, h - SPL_PAD,
