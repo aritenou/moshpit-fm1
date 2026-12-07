@@ -107,6 +107,11 @@ Run on every built package, with the tools pinned in `tests/ext/fetch.sh`:
   UC25HQ80 flash chip, CPU headroom (lowest clock that still plays), a flaky second core, real timing
   (`FM1_STRICT`), the autosave reaching the flash on both chips and booting from it, and a power cut in 5 places
   of a flash write followed by a reboot.
+- **Metal stress** (same job): the heaviest setup built over USB with the editor protocol and kept by the autosave:
+  three synth tracks of power chords on all 16 steps (9 notes a step for 8 voices), a METAL KIT blast, AMP on all
+  four tracks, 240 BPM; on ANALOG and on FM6, each also with the INSERT off. It must play without dropouts at
+  240 MHz and with real cycle timing; the lowest clock that still plays, and AMP's cost, are reported. The audio of
+  each scenario is in the `community-tests` artifact as a .wav.
 
 ## Upstream
 

@@ -193,9 +193,184 @@ def emulator_tests():
                    "; ".join(worst))
 
 
+# ------------------------------------------------------------ metal stress ---
+# The heaviest Moshpit setup, built on the emulated FM-1 over USB with the editor protocol
+# (web/EDITOR_PROTOCOL.md), kept by RESTORE LAST's autosave, then measured as the emulator tests above:
+# three synth tracks of power chords (3 notes on all 16 steps: 9 notes a step for 8 voices, so voices are
+# stolen all the time), a METAL KIT blast (kick + hats every 16th, snare, crash), AMP on every track,
+# 240 BPM. Each scenario also runs with the INSERT OFF, so AMP's own cost shows.
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def c_enum(first):
+    """the names of the C enum in core.h whose first member is `first`, in order"""
+    import re
+    src = open(os.path.join(ROOT, "firmware", "src", "core.h")).read()
+    src = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
+    body = re.search(r"enum\s*\{\s*(" + first + r"\b.*?)\}", src, re.S).group(1)
+    return [n.strip() for n in body.split(",") if n.strip()]
+
+
+P = {n: i for i, n in enumerate(c_enum("P_LEVEL"))}
+G = {n: i for i, n in enumerate(c_enum("G_BPM"))}
+ED = (0xF0, 0x7D, 0x46, 0x4C)
+ENG_ANALOG, ENG_FM6, ENG_DRUM = 0, 12, 10
+IT_OFF, IT_AMP = 0, 9
+DK_METAL, METAL_KIT_PRESET = 12, 4
+
+
+def v14(v):
+    u = max(-8192, min(8191, v)) + 8192
+    return [u & 127, u >> 7]
+
+
+def sx(cmd, *args):
+    return bytes([*ED, cmd, *args, 0xF7]).hex()
+
+
+def track_sel(t): return sx(27, t)
+def g_set(gid, v): return sx(3, 1, gid, *v14(v))
+def t_param(t, pid, v): return sx(31, t, pid, *v14(v))
+def t_dump(t): return sx(29, t)
+def preset(eng, k): return sx(8, eng, k)
+
+
+def t_step(t, i, notes=(), hit=0, acc=0, vel=100):
+    n = list(notes)[:4] + [0] * (4 - len(notes))
+    return sx(30, t, i, len(notes), *n, 0, 0, vel, hit & 127, acc & 127, (hit >> 7) | (acc >> 7) << 1)
+
+
+def metal_script(synth_eng, insert):
+    """(USB messages with their times, what the tracks must hold)"""
+    msgs, want = [], {}
+    for t in range(4):
+        drum = t == 3
+        msgs += [track_sel(t), g_set(G["G_ENGSEL"], ENG_DRUM if drum else synth_eng)]
+        if drum:
+            msgs.append(preset(ENG_DRUM, METAL_KIT_PRESET))
+        ps = [(P["P_ITYPE"], insert), (P["P_IA"], 110), (P["P_IB"], 88), (P["P_IC"], 88),
+              (P["P_IMIX"], 80 if drum else 127), (P["P_SLEN"], 16)]
+        msgs += [t_param(t, pid, v) for pid, v in ps]
+        for i in range(16):
+            if drum:
+                hit = 1 | 8 | (2 if i % 8 == 4 else 0) | (128 if i == 0 else 0)   # KICK HAT CL, SNARE on 5 13, BELL (crash)
+                msgs.append(t_step(t, i, hit=hit, acc=1 if i % 4 == 0 else 0))
+            else:
+                r = 28 + 12 * t + (1 if i % 8 == 7 else 0)                      # E power chords, a b2 on 8 and 16
+                msgs.append(t_step(t, i, notes=(r, r + 7, r + 12)))
+        want[t] = {"engine": ENG_DRUM if drum else synth_eng, P["P_ITYPE"]: insert}
+        if drum:
+            want[t][P["P_E0"]] = DK_METAL
+    msgs.append(g_set(G["G_BPM"], 240))
+    timed = ";".join(f"{4000 + 25 * k}:{m}" for k, m in enumerate(msgs))
+    return timed, want
+
+
+def dumps(out):
+    """TRACK_DUMP replies in a --shot --usb log: {track: (engine, [P_COUNT values])}"""
+    got = {}
+    for line in out.splitlines():
+        if "usb in:" not in line:
+            continue
+        b = [int(x, 16) for x in line.split("usb in:")[1].split()]
+        if b[:5] == [*ED, 29] and len(b) > 9:
+            a = b[5:-1]
+            vals = [(a[3 + 2 * k] | a[4 + 2 * k] << 7) - 8192 for k in range((len(a) - 3) // 2)]
+            got[a[0]] = (a[1], vals)
+    return got
+
+
+def holds(got, want):
+    bad = []
+    for t, w in want.items():
+        if t not in got:
+            bad.append(f"track {t + 1}: no dump")
+            continue
+        eng, vals = got[t]
+        for k, v in w.items():
+            have = eng if k == "engine" else (vals[k] if k < len(vals) else None)
+            if have != v:
+                bad.append(f"track {t + 1} {'engine' if k == 'engine' else k}: {have} != {v}")
+    return bad
+
+
+def shot_usb(tag, ms, sends, flash, chip=None):
+    d = os.path.join(A.out, tag)
+    os.makedirs(d, exist_ok=True)
+    script = os.path.join(d, "usb_send.txt")
+    open(script, "w").write(sends)
+    e = dict(os.environ, FM1_USB_SEND="@" + script, FM1_NO_PLAY="1", FM1_BENCH_KEYS="100:pot:512")
+    cmd = [os.path.abspath(A.live), "--fwsc", os.path.abspath(A.fwsc), "--shot", str(ms), "--usb", "--flash", flash]
+    if chip:
+        cmd += ["--flash-chip", chip]
+    r = subprocess.run(cmd, env=e, capture_output=True, text=True, timeout=1800, cwd=d)
+    open(os.path.join(d, "log.txt"), "w").write(r.stdout + r.stderr)
+    return r.returncode, r.stdout + r.stderr
+
+
+def to_wav(raw, wav):
+    import struct
+    if not os.path.exists(raw):
+        return
+    data = open(raw, "rb").read()
+    with open(wav, "wb") as f:
+        f.write(b"RIFF" + struct.pack("<I", 36 + len(data)) + b"WAVEfmt " +
+                struct.pack("<IHHIIHH", 16, 1, 2, 44100, 44100 * 4, 4, 16) + b"data" + struct.pack("<I", len(data)))
+        f.write(data)
+
+
+def metal_tests():
+    play = "3000:PLAY,3100:PLAY^"
+    floors = {}
+    for name, eng, ins in (("riff ANALOG + METAL, AMP x4", ENG_ANALOG, IT_AMP),
+                           ("riff ANALOG + METAL, INSERT OFF", ENG_ANALOG, IT_OFF),
+                           ("heavy FM6 + METAL, AMP x4", ENG_FM6, IT_AMP),
+                           ("heavy FM6 + METAL, INSERT OFF", ENG_FM6, IT_OFF)):
+        tag = "metal_" + name.split()[0] + ("_amp" if ins else "_off")
+        flash = os.path.abspath(os.path.join(A.out, tag + ".flash.bin"))
+        if os.path.exists(flash):
+            os.remove(flash)
+        sends, want = metal_script(eng, ins)
+        n = sends.count(";") + 1
+        q = ";".join(f"{8000 + 50 * t}:{t_dump(t)}" for t in range(4))
+        rc, out = shot_usb(tag + "_setup", 100000, sends + ";" + q, flash)   # set up, then 90 s idle: the autosave
+        live = holds(dumps(out), want)
+        rc2, out2 = shot_usb(tag + "_restored", 8000, ";".join(f"{5000 + 50 * t}:{t_dump(t)}" for t in range(4)), flash)
+        kept = holds(dumps(out2), want)
+        report(f"metal: {name}: set up over USB ({n} messages) and kept by the autosave",
+               rc == 0 and rc2 == 0 and not live and not kept,
+               "; ".join((["live: " + x for x in live] + ["after reboot: " + x for x in kept])[:4]) or "4 tracks as sent")
+        if live or kept:
+            continue
+        r = bench(tag + "_240", 20000, keys=play, flash=flash)
+        to_wav(os.path.join(A.out, tag + "_240", "audio.raw"), os.path.join(A.out, tag + ".wav"))
+        if ins:
+            report(f"metal: {name}: plays at 240 MHz without dropouts", played(r), desc(r))
+        floor = 240 if played(r) else None
+        for mhz in (200, 160, 140, 120, 100, 80):
+            if floor is None:
+                break
+            if not played(bench(f"{tag}_{mhz}", 20000, keys=play, flash=flash, mhz=mhz)):
+                break
+            floor = mhz
+        floors[name] = floor
+        report(f"metal: {name}: CPU headroom, the lowest clock that still plays", True,
+               f"{floor} MHz" if floor else "drops out at 240 MHz", info=True)
+        if ins and not A.quick:
+            r = bench(tag + "_strict", 12000, keys=play, flash=flash, env={"FM1_STRICT": "1"}, timeout=3600)
+            report(f"metal: {name}: FM1_STRICT (real cycles) plays without dropouts", played(r), desc(r))
+    for synth in ("riff", "heavy"):
+        a = floors.get(next((k for k in floors if k.startswith(synth) and "AMP" in k), ""), None)
+        o = floors.get(next((k for k in floors if k.startswith(synth) and "OFF" in k), ""), None)
+        if a and o:
+            report(f"metal: {synth}: AMP's cost on 4 tracks (lowest clock with vs without)", True,
+                   f"{a} vs {o} MHz", info=True)
+
+
 package_tests()
 if os.path.exists(A.live):
     emulator_tests()
+    metal_tests()
 else:
     report("emulator: fm1-live", False, f"not found at {A.live}")
 open(os.path.join(A.out, "summary.txt"), "w").write("\n".join(summary) + "\n")
