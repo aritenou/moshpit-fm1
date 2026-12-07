@@ -1699,7 +1699,9 @@ static void draw(int s)
                         if (x - q0 < ix) ix = x - q0;
                         if (y - q0 < iy) iy = y - q0;
                     }
-            if (bad || ix != 16 || iy != 16) {
+            /* MOSHPIT: the name's O and S overshoot the capitals' top by 1 px (round letters do, as they should), so
+             * the ink starts 15 px down; Felucca's F did not */
+            if (bad || ix != 16 || (iy != 16 && iy != 15)) {
                 if (rep) fprintf(rep, "FIND %-26s the splash square not whole (edges %s) or its text not 16 px in (left %d, top %d)\n",
                                  cur_name, bad ? "off" : "ok", (int)ix, (int)iy);
                 nfind++;
