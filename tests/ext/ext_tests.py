@@ -266,18 +266,41 @@ def metal_script(synth_eng, insert):
     return timed, want
 
 
+def sysex_in(out):
+    """the complete SysEx messages the device sent in a --shot --usb log (its USB-MIDI packets may split them)"""
+    stream = []
+    for line in out.splitlines():
+        if "usb in:" in line:
+            stream += [int(x, 16) for x in line.split("usb in:")[1].split()]
+    msgs, cur = [], None
+    for b in stream:
+        if b == 0xF0:
+            cur = [b]
+        elif cur is not None:
+            cur.append(b)
+            if b == 0xF7:
+                msgs.append(cur)
+                cur = None
+    return msgs
+
+
 def dumps(out):
     """TRACK_DUMP replies in a --shot --usb log: {track: (engine, [P_COUNT values])}"""
     got = {}
-    for line in out.splitlines():
-        if "usb in:" not in line:
-            continue
-        b = [int(x, 16) for x in line.split("usb in:")[1].split()]
+    for b in sysex_in(out):
         if b[:5] == [*ED, 29] and len(b) > 9:
             a = b[5:-1]
             vals = [(a[3 + 2 * k] | a[4 + 2 * k] << 7) - 8192 for k in range((len(a) - 3) // 2)]
             got[a[0]] = (a[1], vals)
     return got
+
+
+def usb_story(out):
+    """what the bus did, for a failure's detail: enumeration, how much went out and came back"""
+    ev = [l.split("usb:", 1)[1].strip()[:60] for l in out.splitlines() if "] usb:" in l][:3]
+    n_out = sum("usb out:" in l for l in out.splitlines())
+    n_in = len(sysex_in(out))
+    return f"bus: {ev or 'no events'}; {n_out} sent, {n_in} SysEx back"
 
 
 def holds(got, want):
@@ -339,7 +362,10 @@ def metal_tests():
         kept = holds(dumps(out2), want)
         report(f"metal: {name}: set up over USB ({n} messages) and kept by the autosave",
                rc == 0 and rc2 == 0 and not live and not kept,
-               "; ".join((["live: " + x for x in live] + ["after reboot: " + x for x in kept])[:4]) or "4 tracks as sent")
+               ("; ".join((["live: " + x for x in live] + ["after reboot: " + x for x in kept])[:4]) +
+                (f"; rc {rc}; " + usb_story(out) if live else "")) or "4 tracks as sent")
+        if live:
+            print("\n".join(l for l in out.splitlines() if "usb" in l.lower())[:3000])
         if live or kept:
             continue
         r = bench(tag + "_240", 20000, keys=play, flash=flash)
