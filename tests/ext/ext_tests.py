@@ -119,7 +119,7 @@ def bench(tag, ms, keys=KEYS, chip=None, mhz=None, flash=None, env=None, extra=(
     except subprocess.TimeoutExpired:
         return {"rc": None, "starved": None, "p2p": 0, "out": "timeout"}
     open(os.path.join(d, "log.txt"), "w").write(r.stdout + r.stderr)
-    starved = json.load(open(js))["starvedHalves"] if os.path.exists(js) else None
+    starved = json.load(open(js)).get("starvedHalves") if os.path.exists(js) else None
     a = array.array("h", open(wav, "rb").read() if os.path.exists(wav) else b"")
     p2p = (max(a) - min(a)) if a else 0
     tail = (r.stdout + r.stderr).strip().splitlines()[-3:]
