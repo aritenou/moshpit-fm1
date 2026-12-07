@@ -346,7 +346,7 @@ static const dv_kit_t DV_KIT[DV_NKIT][DV_NLANE] = {
         /* 55's rim: a click for the china-ish accents and stick clicks */
         {DVT_RIM, 32, 1139, 10, 5884, {435, 22000, 22000, 24576, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
         /* the crash on BELL: a wide, trashy cluster, a hard strike, a long wash */
-        {DVT_CYM, 56, 1100, 2600, 11500, {1980, 3000, 1748, 3413, 22000, 26000, 30, 24576, 8192, 4, 0, 0, 0}},
+        {DVT_CYM, 56, 1100, 2600, 8140, {1980, 3000, 1748, 3413, 22000, 26000, 30, 24576, 8192, 4, 0, 0, 0}},
     },
 };
 

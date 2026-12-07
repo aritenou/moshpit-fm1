@@ -916,10 +916,9 @@ static const float KTGT[DV_NKIT][DV_NLANE][2] = {
      {0.500, 13024}, {0.200, 3480}, {0.010, 2421}, {0.220, 1590}},
     {{0.620, 1863}, {0.120, 4518}, {0.230, 5906}, {0.210, 9473},   /* PERC: 10 77 77 66 66 66 77 66 */
      {0.270, 9422}, {0.110, 1379}, {0.110, 3517}, {0.050, 1274}},
-    /* MOSHPIT METAL: kick / snare / tom / crash are ESTIMATES until measured on the host build (see docs/PLAN.md,
-     * phase 1); CLAP HAT CL HAT OP RIM are their sources' (77 55 55 55) */
-    {{0.150, 900}, {0.120, 6000}, {0.230, 5906}, {0.090, 13073},   /* METAL */
-     {0.500, 13024}, {0.300, 400}, {0.010, 3868}, {1.800, 9000}},
+    /* MOSHPIT METAL (measured, CI run 1): CLAP HAT CL HAT OP RIM are their sources' (77 55 55 55) */
+    {{0.120, 790}, {0.120, 7092}, {0.230, 5906}, {0.090, 13073},   /* METAL */
+     {0.500, 13024}, {0.340, 1088}, {0.010, 3868}, {2.410, 9512}},
 };
 static const float KLVL[DV_NLANE] = {-14.5f, -18.2f, -24.2f, -27.4f, -23.8f, -13.6f, -22.5f, -21.0f};
 
