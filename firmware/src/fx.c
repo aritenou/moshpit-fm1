@@ -636,7 +636,13 @@ static __attribute__((noinline)) void rev_side_mix(int32_t *l, int32_t *r, uint3
  * recordings) comes after, so its edges stay sharp (no flanger feedback or phaser ringing smears them) and a STUT
  * repeats the processed sound. State in the pool, per track (ins[], 580 B each); noinline, its own loops: the audio
  * ISR's inlined path gains one test per part (track_t ins_run) */
-enum { IT_OFF, IT_SOFT, IT_HARD, IT_FOLD, IT_FUZZ, IT_CRUSH, IT_PHASER, IT_FLANGER, IT_CHORUS, IT_N };
+enum { IT_OFF, IT_SOFT, IT_HARD, IT_FOLD, IT_FUZZ, IT_CRUSH, IT_PHASER, IT_FLANGER, IT_CHORUS, IT_AMP, IT_N };
+/* MOSHPIT: AMP (appended, stored values stay as they were): a high-gain amp in front of a cab. GAIN (A), TONE (B: the
+ * cab's corner, as the drives' TONE), LEVEL (C). A tight low cut (~110 Hz: palm mutes stay tight, no flub), two
+ * cascaded clip stages, the second biased (asymmetric: the even harmonics of a tube stage), the cab's two one-pole
+ * low-passes and a fixed mid scoop (a band ~300 Hz .. 2 kHz taken down by half), a DC blocker. The swept types are
+ * PHASR .. CHOR only (IT_SWEPT) */
+#define IT_SWEPT(t) ((uint32_t)(t) >= IT_PHASER && (uint32_t)(t) <= IT_CHORUS)
 #define IL_LEN 256u                     /* FLANG / CHOR: the line, samples (a power of 2: masked) */
 static const uint8_t INS_HOLD[16] = {64, 48, 40, 32, 24, 20, 16, 12, 10, 8, 6, 5, 4, 3, 2, 1};   /* CRUSH RATE */
 typedef struct {
@@ -646,6 +652,7 @@ typedef struct {
     uint16_t wp;                        /* FLANG / CHOR: the line's next write */
     uint32_t ph;                        /* the sweep's phase */
     int32_t hp, lp1, lp2, dc, hold;     /* low cut (Q8), the two low-passes, DC blocker (Q8), CRUSH's held sample */
+    int32_t sa, sb;                     /* AMP: the mid scoop's two one-poles (Q4, as lp1 lp2) */
     int32_t px[PH_ST], py[PH_ST], fb;   /* PHASR: each stage's last input and output, the fed back */
     int16_t line[IL_LEN];               /* FLANG / CHOR, at a quarter (headroom) */
 } ins_t;
@@ -674,6 +681,11 @@ static inline int32_t ins_shape(uint32_t ty, int32_t v, uint32_t sh)
     }
     case IT_FUZZ:
         return v > 0 ? (v > 20000 ? 20000 : v) : softclip(v) >> 1;
+    case IT_AMP: {                                      /* two stages, the second biased (even harmonics) */
+        int32_t y = softclip(v);
+        y = softclip(y * 3 + 6000) - softclip(6000);
+        return y - (y >> 3);
+    }
     case IT_CRUSH:                                      /* sh: 16 - BITS; to the nearest step */
         return sh ? ((v + (1 << (sh - 1u))) >> sh) << sh : v;
     default:
@@ -685,9 +697,10 @@ static inline uint32_t ins_bits_sh(int32_t a) { return 15u - (uint32_t)(clamp(a,
 /* SOFT .. FUZZ: low cut -> DRIVE -> shape -> TONE -> LEVEL -> DC blocker; CRUSH: held sample -> bits -> LPF */
 static __attribute__((noinline)) void ins_drive(ins_t *s, const track_t *t, int32_t *b, uint32_t n, int32_t tw)
 {
-    uint32_t i, ty = s->type, crush = ty == IT_CRUSH, sh = ins_bits_sh(t->p[P_IA]);
+    uint32_t i, ty = s->type, crush = ty == IT_CRUSH, amp = ty == IT_AMP, sh = ins_bits_sh(t->p[P_IA]);
     uint32_t hold = INS_HOLD[clamp(t->p[P_IB], 0, 127) >> 3];
-    int32_t a = t->p[P_IA], g = 4096 + a * a * 3;       /* DRIVE, Q12: 1x .. 12.8x, gentle at first */
+    int32_t a = t->p[P_IA], g = 4096 + a * a * (amp ? 12 : 3);   /* DRIVE, Q12: 1x .. 12.8x (AMP: .. 48x) */
+    uint32_t hps = amp ? 6u : 8u;                       /* the low cut: ~27 Hz, AMP ~110 Hz (tight) */
     int32_t k = ins_lpk(crush ? t->p[P_IC] : t->p[P_IB]), lvl = crush ? 4096 : LEVEL_Q12[t->p[P_IC] & 127];
     for (i = 0; i < n; i++) {
         int32_t x = b[i], y, v;
@@ -700,7 +713,7 @@ static __attribute__((noinline)) void ins_drive(ins_t *s, const track_t *t, int3
             s->cnt--;
             y = s->hold;
         } else {
-            s->hp += ((x << 8) - s->hp) >> 8;            /* ~27 Hz low cut (Q8: no offset left by the rounding) */
+            s->hp += ((x << 8) - s->hp) >> hps;          /* the low cut (Q8: no offset left by the rounding) */
             v = clamp(x - (s->hp >> 8), -230000, 230000);
             y = ins_shape(ty, ((v >> 3) * g) >> 9, 0);    /* (>> 3 first: 32 bits) */
         }
@@ -711,6 +724,11 @@ static __attribute__((noinline)) void ins_drive(ins_t *s, const track_t *t, int3
         v = mulq16(y - s->lp2, (uint32_t)k);
         y = v + s->lp2;
         s->lp2 = y + v;
+        if (amp) {                                      /* the scoop: (LP 2 kHz - LP 300 Hz) / 2 taken out */
+            s->sa += mulq16(y - s->sa, 16260u);
+            s->sb += mulq16(y - s->sb, 2795u);
+            y -= (s->sa - s->sb) >> 1;
+        }
         y = (y + 8) >> 4;
         if (!crush) {
             y = (y * lvl) >> 12;                        /* LEVEL */
@@ -797,7 +815,7 @@ static __attribute__((noinline)) void track_insert(track_t *t, int32_t *b, uint3
         memset(s, 0, sizeof *s);                        /* starting: no stale line or filter */
         s->type = (uint8_t)ty;
     }
-    if (s->type >= IT_PHASER)
+    if (IT_SWEPT(s->type))
         ins_swept(s, t, b, n, tw);
     else
         ins_drive(s, t, b, n, tw);

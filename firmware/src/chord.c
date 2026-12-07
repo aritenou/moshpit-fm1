@@ -13,13 +13,15 @@
  * engine that maps the keys itself) ignores CHRD. Every source keeps the notes it started (kb_chord for a
  * key, mchord for a MIDI note) and its release ends exactly those, so CHRD / VOIC changed while it is held
  * leave nothing hanging. A note several sources hold sounds once and ends with the last of them. */
-enum { CH_OFF, CH_DIA3, CH_DIA7, CH_MAJ, CH_MIN, CH_DOM7, CH_MAJ7, CH_MIN7, CH_SUS4, CH_POW };
+enum { CH_OFF, CH_DIA3, CH_DIA7, CH_MAJ, CH_MIN, CH_DOM7, CH_MAJ7, CH_MIN7, CH_SUS4, CH_POW, CH_TRIT };
+/* MOSHPIT: TRIT, the tritone power chord (root, b5, octave: 'C(b5)'), appended (stored values stay) */
 enum { VC_CLOSE, VC_OPEN, VC_INV1, VC_INV2, VC_BASS };
 #define CHORD_MAX 4u
 #define MCHORD_N 24u                     /* MIDI notes held as chords at once (more: their root alone) */
 
-static const int8_t CHORD_SHAPE[CH_POW - CH_MAJ + 1][CHORD_MAX] = {
+static const int8_t CHORD_SHAPE[CH_TRIT - CH_MAJ + 1][CHORD_MAX] = {
     {0, 4, 7, -1}, {0, 3, 7, -1}, {0, 4, 7, 10}, {0, 4, 7, 11}, {0, 3, 7, 10}, {0, 5, 7, -1}, {0, 7, 12, -1},
+    {0, 6, 12, -1},
 };
 
 static uint8_t kb_chord[27][CHORD_MAX], kb_chn[27];   /* the notes key k started (kb_chn 0: none) */
@@ -77,7 +79,7 @@ static uint32_t chord_make(const track_t *t, uint32_t root, uint8_t *out, int32_
     uint16_t mask = 0;
     *rp = r;
     *maskp = 0;
-    if (!mode || mode > CH_POW || chord_kit(t)) {
+    if (!mode || mode > CH_TRIT || chord_kit(t)) {
         out[0] = (uint8_t)root;
         return 1;
     }
@@ -175,7 +177,9 @@ static void chord_name(char *b, uint32_t root, uint32_t mask)
     } else if ((mask >> 2) & 1u) {
         q = m7 ? "7" : "";
         x = "sus2";
-    } else
+    } else if (b5 && !p5)
+        q = "(b5)";                                     /* MOSHPIT TRIT */
+    else
         q = "5";
     str_cpy(b + str_len(b), q, 12 - str_len(b));
     str_cpy(b + str_len(b), x, 12 - str_len(b));

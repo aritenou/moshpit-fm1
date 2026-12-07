@@ -1,0 +1,71 @@
+# Moshpit CI: build the FM-1 firmware package (.fwsc) and run the host tests on every push.
+# The JieLi toolchain is Linux x86-64 only, so GitHub's ubuntu runners build it natively (no Docker).
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Python deps
+        run: pip install Pillow fonttools
+
+      - name: Cache JieLi toolchain
+        id: tc
+        uses: actions/cache@v4
+        with:
+          path: ~/.jieli
+          key: jieli-toolchain-v1
+
+      - name: JieLi toolchain (clang 4.0.1 for pi32v2)
+        if: steps.tc.outputs.cache-hit != 'true'
+        run: tools/get_toolchain.sh
+
+      - name: Re-link cached toolchain
+        if: steps.tc.outputs.cache-hit == 'true'
+        run: |
+          TC="$(ls -d ~/.jieli/jieli-linux-toolchains-* | sort | tail -1)"
+          ln -sfn "$(basename "$TC")" ~/.jieli/toolchain
+
+      - name: JieLi AC79 SDK (3 boot files, Apache-2.0)
+        run: |
+          git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+            https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK
+
+      - name: Build
+        run: ./build.sh
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: moshpit-fwsc
+          path: |
+            build/felucca.fwsc
+            build/felucca.bin
+
+      - name: Host tests
+        run: tests/run_tests.sh
+
+      - name: Upload test renders (drum / insert demos, UI PNGs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-renders
+          path: |
+            build/drum_demo/
+            build/insert_demo/
+            build/ui_new/*.png
+            build/ui_new/report.txt
+          if-no-files-found: ignore

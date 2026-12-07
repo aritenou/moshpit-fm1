@@ -1,42 +1,47 @@
-# Felucca
+# MOSHPIT — a metal groovebox firmware for the M-VAVE FM-1
 
-[![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
+Moshpit turns the M-VAVE FM-1 into a pocket metal groovebox: a high-gain amp on every track, a metal drum kit,
+power and tritone chords on one finger, and (coming) blast beats, gallops and breakdown tools in the sequencer.
 
-> Felucca is not actively maintained. I'm now developing [Fune](https://github.com/hugelton/Fune).
+It is a fork of [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita / Hügelton Instruments (GPL-3.0-only),
+a mature multi-engine, 4-track firmware for the FM-1. Everything Felucca does, Moshpit does; Moshpit adds the metal.
+Felucca's own README is in [docs/FELUCCA_README.md](docs/FELUCCA_README.md).
 
-Felucca is open-source custom synthesizer firmware for the **M-VAVE FM-1**.
+**Status: early development, not yet tested on hardware.** See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
-The FM-1 is the only supported hardware target. This project does not provide, maintain, or accept requests for ports to other devices or software platforms.
+## What Moshpit adds (so far)
 
-## Install
+| Feature | Where | What |
+| --- | --- | --- |
+| **AMP insert** | FX → INSERT → TYPE `AMP` | High-gain amp + cab: tight ~110 Hz low cut, two cascaded clip stages (the second biased for tube-like even harmonics), cab low-pass, fixed mid scoop. Knobs: GAIN, TONE, LEVEL, MIX |
+| **METAL drum kit** | DRUM engine → KIT `METAL`, preset `METAL KIT` | Triggered kick with a loud beater click and a short body (double bass stays separate at speed), cracking snare, tight hats, floor tom, trashy crash on the BELL lane |
+| **TRIT chord** | SCL → CHORD → CHRD `TRIT` | Root + b5 + octave, the tritone power chord (shown as `C(b5)`). `POW` (root + 5th + octave) was already there; with VOIC `+OCT` it adds the low octave |
 
-**Stable release: 1.8.4.** Connect your FM-1 by USB and use the [web installer](https://hugelton.github.io/Felucca/) in Chrome or Edge. The installer offers a way back to the official V15 or V16 firmware. Back up your projects and presets before changing firmware.
+## Quick recipe: a riff track
 
-**Newer FM-1 flash.** Some newer FM-1 units use UC25HQ80 flash (JEDEC ID `0xB36014`). 1.8.2 and later recognise it. On such a unit, 1.8.1 and earlier cannot start an update; see the [1.8.2 release notes](https://github.com/hugelton/Felucca/releases/tag/v1.8.2) for the way back through the official V15.
+1. Track 1: ANALOG engine, saw, filter fairly open, short release.
+2. SCL: SCALE `PHRY` (Phrygian) or `HARM` (harmonic minor), CHRD `POW`, VOIC `+OCT`.
+3. FX → INSERT: TYPE `AMP`, GAIN ~110, TONE ~88, MIX 100 %.
+4. Track 2: DRUM, preset `METAL KIT`. Program the kick on every 16th for double bass.
 
-## Project resources
+## Install (once a release exists)
 
-- [Web installer](https://hugelton.github.io/Felucca/)
-- [Web editor](https://hugelton.github.io/Felucca/webapp/editor/) ([source](https://github.com/hugelton/Felucca-WebApp))
-- [Try it in your browser](https://hugelton.github.io/Felucca/webapp/try/): a demo of the firmware, no FM-1 needed
-- [Manual and release notes](https://github.com/hugelton/Felucca/wiki/Home)
-- [Building from source](BUILDING.md)
-- [Issue tracker](https://github.com/hugelton/Felucca/issues)
+Builds come from GitHub Actions (`.github/workflows/build.yml`): each run uploads `felucca.fwsc` as an artifact.
+Install it with Felucca's command-line installer (`python3 tools/fm1_install.py build/felucca.fwsc`, needs
+`pip3 install mido python-rtmidi`) or a local copy of the web installer (see [BUILDING.md](BUILDING.md)).
 
-The firmware uses [Felucca-Engines](https://github.com/hugelton/Felucca-Engines) (MIT) for its built-in sound engines and [felucca-bsp](https://github.com/hugelton/felucca-bsp) (MPL-2.0) for the FM-1 hardware layer. Neither repository implies support for Felucca on other hardware.
+Before installing anything: download M-VAVE's stock firmware from m-vave.com/download and keep it, so you can always
+go back. Installing custom firmware is at your own risk. If an install is interrupted and the FM-1 stays dark, see
+"If the FM-1 does not start" in [docs/FELUCCA_README.md](docs/FELUCCA_README.md).
 
-## Development and support
+## Build
 
-Felucca focuses on the FM-1. Third-party modifications and ports are independent projects and are not tested or supported here. Contributions are considered at the maintainer's discretion; no development schedule or ongoing support is promised.
+Exactly as Felucca: see [BUILDING.md](BUILDING.md). Linux x86-64 builds natively; macOS needs Docker.
 
-Earlier ports to other platforms (a desktop with SDL2, a libretro core, PortMaster, the M5Stack CoreS3) are kept for research on the [research/platforms](https://github.com/hugelton/Felucca/tree/research/platforms) branch. They come with no guarantee or support; fork the repository to use them.
+## Licence and credits
 
-Felucca is developed with the assistance of AI coding agents (code, tests, documentation, translation, maintenance). Design, features, sounds and direction are the maintainer's or the community's; no generative AI is used for music, icons or artwork. See [On AI-Assisted Development and Responsibility](https://github.com/hugelton/Felucca/discussions/166).
+GPL-3.0-only, as Felucca. All of Felucca's credits and third-party licences apply ([CREDITS.md](CREDITS.md),
+[LICENSING.md](LICENSING.md), [LICENSES/](LICENSES/)). Moshpit's changes are marked `MOSHPIT` in the source.
 
-## Credits and licence
-
-Felucca is free software under [GPL-3.0-only](LICENSE); the Hügelton Sample Pack is CC0 1.0. The engines and hardware layer retain their own licences. See [CREDITS.md](CREDITS.md) and [LICENSING.md](LICENSING.md).
-
-M-VAVE and FM-1 are trademarks of their respective owners. Felucca is not affiliated with, endorsed by or supported by M-VAVE.
-
-Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+M-VAVE and FM-1 are trademarks of their respective owners. Moshpit is not affiliated with or endorsed by M-VAVE or
+Hügelton Instruments.

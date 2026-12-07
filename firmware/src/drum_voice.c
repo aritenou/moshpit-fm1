@@ -76,7 +76,7 @@ enum {
 };
 /* a lane of a model kit as a type: the kit (1..DV_NKIT) in the high 4 bits, the lane in the low 3 (Felucca's own
  * types: 0 above). Its run (the DVT_* it plays through) is the kit's (DV_KIT) */
-#define DV_NKIT 8                                        /* (1.5.6, #216: DEEP TIGHT PERC after 77) */
+#define DV_NKIT 9                                        /* (1.5.6, #216: DEEP TIGHT PERC after 77; MOSHPIT: METAL) */
 #define DV_KITOF(t) ((uint32_t)(t) >> 4)
 #define DV_KTYPE(kit, lane) ((uint8_t)(((kit) << 4) | (lane)))
 
@@ -187,7 +187,7 @@ typedef struct {
     int16_t v[13];
 } dv_kit_t;
 /* the accent per kit: + (x / 16384) per accent step (75: +4 dB at full, as Felucca's own) */
-static const uint8_t DV_KIT_ACC[DV_NKIT] = {120, 45, 100, 40, 40, 80, 60, 70};
+static const uint8_t DV_KIT_ACC[DV_NKIT] = {120, 45, 100, 40, 40, 80, 60, 70, 100};
 static const dv_kit_t DV_KIT[DV_NKIT][DV_NLANE] = {
     {   /* 80 */
         /* deep sine, a small drop, long decay */
@@ -329,6 +329,24 @@ static const dv_kit_t DV_KIT[DV_NKIT][DV_NLANE] = {
         {DVT_CLAVE, 32, 1568, 149, 2131, {84, 28000, 10000, 6348, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
         /* 66's bell: sines 830 / 613 Hz */
         {DVT_RIM, 40, 1280, 60, 3629, {-84, 30000, 7500, 4096, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+    },
+    {   /* METAL (MOSHPIT): a modern metal kit, voiced to cut through a high-gain mix at 200+ BPM */
+        /* a triggered kick: 50 Hz, a short tight body (tau ~30 ms: double bass stays separate), a loud 3 kHz
+         * beater click, strong 2nd / 3rd harmonics and drive so it reads on the small speaker */
+        {DVT_PUNCH, 56, 502, 90, 4400, {163, 120, 0, 2000, 900, 1650, 7000, 8000, 0, 0, 0, 0, 0}},
+        /* a cracking snare: shells 245 / 415 Hz with a short ring, noise around 4 kHz, a hard spike */
+        {DVT_SNARE, 40, 952, 160, 4600, {180, 30, 120, 56, 24000, 14000, 1700, 7000, 30, 32767, 30000, 24000, 1828}},
+        /* 77's claps (layered under the snare for a fat backbeat) */
+        {DVT_CLAP, 48, 1393, 281, 8368, {0, 6302, 1585, 1500, 8000, 30000, 52, 322, 6, 0, 0, 0, 0}},
+        /* 55's tight hats: a high cluster and noise */
+        {DVT_HATC, 45, 1909, 94, 2473, {1996, 5120, 1940, 2042, 4000, 11469, 18022, 3, 3, 0, 0, 0, 0}},
+        {DVT_HATO, 63, 1909, 354, 1662, {1996, 5120, 1940, 2042, 4000, 11469, 18022, 3, 3, 0, 0, 0, 0}},
+        /* a floor tom: 98 Hz, a long low ring, a little bend */
+        {DVT_TOM, 53, 688, 300, 3400, {24, 150, 1523, 4000, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+        /* 55's rim: a click for the china-ish accents and stick clicks */
+        {DVT_RIM, 32, 1139, 10, 5884, {435, 22000, 22000, 24576, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+        /* the crash on BELL: a wide, trashy cluster, a hard strike, a long wash */
+        {DVT_CYM, 56, 1100, 2600, 11500, {1980, 3000, 1748, 3413, 22000, 26000, 30, 24576, 8192, 4, 0, 0, 0}},
     },
 };
 

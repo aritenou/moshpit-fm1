@@ -513,7 +513,8 @@ static int demos(const char *dir)
     static const uint8_t LINE[16] = {36, 36, 48, 36, 0, 39, 36, 46, 36, 0, 48, 43, 36, 39, 0, 41};
     static const uint8_t SET[IT_N][4] = {{0}, {100, 90, 96, 127}, {90, 100, 92, 127}, {70, 110, 100, 127},
                                          {110, 80, 106, 127}, {40, 72, 90, 127}, {50, 127, 100, 127},
-                                         {40, 127, 110, 127}, {60, 110, 30, 127}};
+                                         {40, 127, 110, 127}, {60, 110, 30, 127},
+                                         {110, 88, 88, 127}};   /* MOSHPIT: AMP */
     uint32_t ty, i, n = 0, bars = 4u, frames = bars * 4u * FS / 2u / CTL * CTL;   /* 120 BPM: a bar 2 s */
     for (ty = 1; ty < IT_N; ty++) {
         char name[32];
