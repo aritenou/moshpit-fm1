@@ -156,8 +156,9 @@ static struct {
     int32_t fw, pw;                    /* their shares, Q15 */
     uint32_t fwp, fn;                  /* FLANGER: the frame written next; frames written since it started */
     int32_t px[2][PH_ST], py[2][PH_ST], pfb[2];   /* PHASER: each stage's last input and output, L and R; the fed back */
-    int32_t bk, bz[NTRK][2];           /* MOSHPIT BREAKDOWN: the coefficient now (Q16), each track's two one-poles */
-} pf = {.src = PF_N, .next = PF_N, .lc = PF_TOP, .mg = {32768, 32768, 32768, 32768}, .bk = BRK_OPEN};
+    int32_t bk, bz[NTRK][2];           /* MOSHPIT BREAKDOWN: how far closed (Q16: 0 open, BRK_OPEN - BRK_LOW closed;
+                                        * 0 = open, so a zeroed pf is idle), each track's two one-poles */
+} pf = {.src = PF_N, .next = PF_N, .lc = PF_TOP, .mg = {32768, 32768, 32768, 32768}};
 
 static int16_t fl_buf[FL_LEN][2];      /* FLANGER's line: L R, at half the level (headroom) */
 
@@ -325,12 +326,12 @@ static __attribute__((noinline)) int perf_begin(uint32_t n)
         perf_dive_q8 = held & PF_BIT(PF_DIVE) ? (perf_dive_q8 - dn < -DIVE_Q8 ? -DIVE_Q8 : perf_dive_q8 - dn)
                                               : (perf_dive_q8 + up > 0 ? 0 : perf_dive_q8 + up);
     }
-    if ((held & PF_BIT(PF_BRK)) || pf.bk != BRK_OPEN) {   /* MOSHPIT: BREAKDOWN's coefficient glides */
+    if ((held & PF_BIT(PF_BRK)) || pf.bk) {   /* MOSHPIT: BREAKDOWN's coefficient glides */
         int32_t dn = (int32_t)((uint32_t)(BRK_OPEN - BRK_LOW) * n / ((beat_samples() >> 1) | 1u)) + 1;
         int32_t up = (int32_t)((uint32_t)(BRK_OPEN - BRK_LOW) * n / BRK_UP) + 1;
-        pf.bk = held & PF_BIT(PF_BRK) ? (pf.bk - dn < BRK_LOW ? BRK_LOW : pf.bk - dn)
-                                      : (pf.bk + up > BRK_OPEN ? BRK_OPEN : pf.bk + up);
-        if (pf.bk == BRK_OPEN)
+        pf.bk = held & PF_BIT(PF_BRK) ? (pf.bk + dn > BRK_OPEN - BRK_LOW ? BRK_OPEN - BRK_LOW : pf.bk + dn)
+                                      : (pf.bk - up < 0 ? 0 : pf.bk - up);
+        if (!pf.bk)
             memset(pf.bz, 0, sizeof pf.bz);           /* open: nothing runs, from rest next time */
     }
     if (!held && !pf.busy && !(perf_k[0] | perf_k[1] | perf_k[2])) {   /* idle: the clock only */
@@ -394,18 +395,18 @@ static __attribute__((noinline)) int perf_begin(uint32_t n)
     }
     pf.mute = 0;
     for (k = 0; k < NTRK; k++)
-        if (((held >> (PF_M1 + k)) & 1u) || pf.mg[k] != 32768 || (pf.bk != BRK_OPEN && !perf_drum(k)))
+        if (((held >> (PF_M1 + k)) & 1u) || pf.mg[k] != 32768 || (pf.bk && !perf_drum(k)))
             pf.mute |= (uint8_t)(1u << k);              /* (MOSHPIT: BREAKDOWN's filter runs in perf_mute too) */
     pf.busy = 1;
     return 1;
 }
 
-/* MOSHPIT BREAKDOWN: track k's two one-pole low-passes at pf.bk (not on a DRUM track) */
+/* MOSHPIT BREAKDOWN: track k's two one-pole low-passes at BRK_OPEN - pf.bk (not on a DRUM track) */
 static void perf_brk(uint32_t k, int32_t *b, uint32_t n)
 {
-    uint32_t i, c = (uint32_t)pf.bk;
+    uint32_t i, c = (uint32_t)(BRK_OPEN - pf.bk);
     int32_t z0 = pf.bz[k][0], z1 = pf.bz[k][1];
-    if (pf.bk == BRK_OPEN || perf_drum(k))
+    if (!pf.bk || perf_drum(k))
         return;
     for (i = 0; i < n; i++) {
         z0 += mulq16(b[i] - z0, c);
@@ -431,7 +432,7 @@ static __attribute__((noinline)) void perf_mute_sd(uint32_t k, int32_t *b, int32
 {
     uint32_t i;
     int32_t g = pf.mg[k], t = (pf.act >> (PF_M1 + k)) & 1u ? 0 : 32768;
-    uint32_t open = pf.bk == BRK_OPEN || perf_drum(k) ? 65536u : (uint32_t)pf.bk;   /* (BREAKDOWN: the side as open) */
+    uint32_t open = !pf.bk || perf_drum(k) ? 65536u : (uint32_t)(BRK_OPEN - pf.bk);   /* (BREAKDOWN: the side as open) */
     perf_brk(k, b, n);
     for (i = 0; i < n; i++) {
         g += clamp(t - g, -SL_SLOPE, SL_SLOPE);

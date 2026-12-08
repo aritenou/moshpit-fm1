@@ -1134,7 +1134,7 @@ static int test_map(void)
             perf_held = PF_BIT(PF_BRK);
             for (i = 0; i < beat_samples() / CTL; i++)
                 perf_begin(CTL);
-            ok = pf.bk == BRK_LOW && nz && dz && ((pf.mute >> (nz - 1u)) & 1u);
+            ok = pf.bk == BRK_OPEN - BRK_LOW && nz && dz && ((pf.mute >> (nz - 1u)) & 1u);
             {   /* a 5.5 kHz square through it: about 1/14 left */
                 int32_t pk = 0;
                 for (uint32_t rep = 0; rep < 8u; rep++) {
@@ -1150,7 +1150,7 @@ static int test_map(void)
             perf_held = 0;
             for (i = 0; i < BRK_UP / CTL + 2u; i++)
                 perf_begin(CTL);
-            ok &= pf.bk == BRK_OPEN && !pf.bz[nz - 1u][0];
+            ok &= !pf.bk && !pf.bz[nz - 1u][0];
             trk[0].eng_req = e0;
             trk[3].eng_req = e3;
             bad += check("BREAKDOWN (MOSHPIT): synth tracks low-passed to ~400 Hz over half a beat, DRUM untouched, open in 0.1 s", ok);
