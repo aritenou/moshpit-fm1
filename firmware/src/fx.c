@@ -725,6 +725,8 @@ static inline uint32_t ins_bits_sh(int32_t a) { return 15u - (uint32_t)(clamp(a,
 #else
 #define AMP_RAM __attribute__((section(".ram_text"), noinline, used))
 #endif
+/* mulq16 written out: the size build does not always inline it, and the RAM loop may call nothing */
+#define AMP_MQ16(a_, k_) ((int32_t)((((a_) >> 16) * (int32_t)(k_)) + (int32_t)(((uint32_t)((a_) & 0xFFFF) * (uint32_t)(k_)) >> 16)))
 AMP_RAM static void amp_loop(ins_t *s, int32_t *b, uint32_t n, int32_t tw, int32_t g, int32_t k, int32_t lvl)
 {
     uint32_t i;
@@ -741,19 +743,19 @@ AMP_RAM static void amp_loop(ins_t *s, int32_t *b, uint32_t n, int32_t tw, int32
         a = v < 0 ? 0u : v > 131071 ? 131071u : (uint32_t)v;
         y = amp_tab[a >> 8];
         y = (y + (((amp_tab[(a >> 8) + 1u] - y) * (int32_t)(a & 255u)) >> 8)) << 4;   /* (x16 as ins_drive) */
-        v = mulq16(y - lp1, (uint32_t)k);               /* the cab: two one-pole low-passes */
+        v = AMP_MQ16(y - lp1, (uint32_t)k);               /* the cab: two one-pole low-passes */
         y = v + lp1;
         lp1 = y + v;
-        v = mulq16(y - lp2, (uint32_t)k);
+        v = AMP_MQ16(y - lp2, (uint32_t)k);
         y = v + lp2;
         lp2 = y + v;
-        sa += mulq16(y - sa, 16260u);                   /* the scoop: (LP 2 kHz - LP 300 Hz) / 2 taken out */
-        sb += mulq16(y - sb, 2795u);
+        sa += AMP_MQ16(y - sa, 16260u);                   /* the scoop: (LP 2 kHz - LP 300 Hz) / 2 taken out */
+        sb += AMP_MQ16(y - sb, 2795u);
         y -= (sa - sb) >> 1;
         y = (((y + 8) >> 4) * lvl) >> 12;               /* LEVEL */
         dc += ((y << 8) - dc) >> 9;                     /* DC blocker, ~14 Hz */
         y -= dc >> 8;
-        b[i] = w == 32768 ? y : x + mulq16(y - x, (uint32_t)w << 1);   /* (pf_mix) */
+        b[i] = w == 32768 ? y : x + AMP_MQ16(y - x, (uint32_t)w << 1);   /* (pf_mix) */
     }
     s->hp = hp, s->lp1 = lp1, s->lp2 = lp2, s->sa = sa, s->sb = sb, s->dc = dc, s->w = w;
 }
