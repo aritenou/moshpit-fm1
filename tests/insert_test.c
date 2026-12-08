@@ -708,10 +708,23 @@ static int moshpit_demos(const char *dir)
             continue;
         wav_hdr(f, frames / CTL * CTL);
         seq_start();
-        for (b = 0; b < frames / CTL; b++) {
-            mixb(1);
-            for (i = 0; i < CTL; i++)
-                wav_put(f, out_buf[2u * i], out_buf[2u * i + 1u]);
+        {
+            double e = 0, pk = 0;
+            uint32_t clip = 0;
+            for (b = 0; b < frames / CTL; b++) {
+                mixb(1);
+                for (i = 0; i < CTL; i++) {
+                    int32_t l = out_buf[2u * i], rr = out_buf[2u * i + 1u];
+                    double m = fabs((double)l) > fabs((double)rr) ? fabs((double)l) : fabs((double)rr);
+                    wav_put(f, l, rr);
+                    e += (double)l * l + (double)rr * rr;
+                    pk = m > pk ? m : pk;
+                    clip += m >= 32767.0;
+                }
+            }
+            e = sqrt(e / (2.0 * (frames / CTL * CTL)));
+            printf("insert:   %-28s %3d BPM: RMS %5.1f dBFS, peak %5.1f dBFS, %u clipped samples\n", D[k].file + 8,
+                   D[k].bpm, 20 * log10(e / 32768.0 + 1e-9), 20 * log10(pk / 32768.0 + 1e-9), (unsigned)clip);
         }
         seq_stop();
         fclose(f);
