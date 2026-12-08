@@ -916,7 +916,7 @@ static int test_map(void)
         ok &= perf_map_of(b, p) == PF_DEF[p];
     bad += check("map: settings of 0 (before 1.2) read as the default (1.1.5's ten, FLANGER, PHASER, the throws, 2 none)",
                  ok && PF_DEF[10] == PF_FLG && PF_DEF[11] == PF_PHS && PF_DEF[12] == PF_RTHR && PF_DEF[13] == PF_ETHR &&
-                 PF_DEF[14] == PF_N && PF_DEF[0] == PF_R8);
+                 PF_DEF[14] == PF_KILL && PF_DEF[15] == PF_N && PF_DEF[0] == PF_R8);   /* (MOSHPIT: KILL on F5) */
     ok = 1;
     for (p = 0; p < PF_KEYS; p++)                       /* any effect (or none) on any key, the others untouched */
         for (e = 0; e <= PF_NFX; e++) {
@@ -1086,9 +1086,31 @@ static int test_map(void)
             if (!key_black(k))
                 ok &= perf_key(k) == (key_place(k) < PF_KEYS ? PF_DEF[key_place(k)] : PF_N);
         ok &= perf_key(18) == PF_FLG && perf_key(19) == PF_PHS && perf_key(16) == PF_ODN && perf_key(21) == PF_RTHR &&
-              perf_key(23) == PF_ETHR && perf_key(24) == PF_N;
+              perf_key(23) == PF_ETHR && perf_key(24) == PF_KILL && perf_key(26) == PF_N;   /* (MOSHPIT: F5 KILL) */
     }
     bad += check(what, ok);
+    {   /* MOSHPIT KILL: held, every track ramps to silence (the mutes' 2.9 ms); let go, every one back */
+        static int32_t buf[CTL];
+        uint32_t k, i;
+        perf_held = PF_BIT(PF_KILL);
+        for (i = 0; i < 64u; i++) {
+            perf_begin(CTL);
+            for (k = 0; k < NTRK; k++) {
+                for (uint32_t j = 0; j < CTL; j++) buf[j] = 10000;
+                perf_mute(k, buf, CTL);
+            }
+        }
+        ok = buf[CTL - 1u] == 0;
+        for (k = 0; k < NTRK; k++) ok &= pf.mg[k] == 0;
+        perf_held = 0;
+        for (i = 0; i < 64u; i++) {
+            perf_begin(CTL);
+            for (k = 0; k < NTRK; k++)
+                if ((pf.mute >> k) & 1u) perf_mute(k, buf, CTL);
+        }
+        for (k = 0; k < NTRK; k++) ok &= pf.mg[k] == 32768;
+        bad += check("KILL (MOSHPIT): held every track ramps to 0, let go every track back to full", ok);
+    }
     return bad;
 }
 
