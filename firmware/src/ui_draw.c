@@ -524,7 +524,10 @@ static void card_span_of(const param_desc_t *d)          /* a parameter: its who
  * either side, M where it fits with 2 (52 px: "THUMB"), else S (cut by cv_text_fit when even S is too wide) */
 static uint32_t tall_face(const char *s)
 {
-    return large_face_has(s) && ink_w(&AF_L, s) <= COL_W - 6 ? 0u : ink_w(&AF_M, s) <= COL_W - 4 ? 1u : 2u;
+    uint32_t i, digits = s[0] != 0;                     /* MOSHPIT: a value of figures only (BPM to 300: "288" is a */
+    for (i = 0; s[i]; i++)                              /* px over) may use 2 px either side, as M does */
+        digits &= s[i] >= '0' && s[i] <= '9';
+    return large_face_has(s) && ink_w(&AF_L, s) <= COL_W - (digits ? 4 : 6) ? 0u : ink_w(&AF_M, s) <= COL_W - 4 ? 1u : 2u;
 }
 static uint32_t span_face(uint32_t c, const card_span_t *sp, const char *label)
 {
