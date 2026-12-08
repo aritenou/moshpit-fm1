@@ -70,14 +70,19 @@ marked `MOSHPIT` in the source, and covered by the existing tests.
 - Fills: a tom-roll and a snare-roll generator on FILL.
 
 ### Phase 4 — mix and performance
-- **Kick-keyed tightness**: duck the riff tracks a few dB under the kick (sidechain), as Felucca's compressor work
-  elsewhere shows is affordable.
+- [x] **KICK DUCK**: every kick of a DRUM track takes 4 dB off the AMP tracks, back over ~60 ms.
 - [x] FX layer **KILL** (F5 by default): every track muted while held.
-- [ ] FX layer "BREAKDOWN" (half-time + low-pass but drums), "DIVE" (whammy pitch drop).
-- Master: a gentle "glue" bus compressor before the existing limiter.
+- [x] FX layer **DIVE** (G5 by default): the synth tracks bend down 2 octaves over a beat, back in 0.15 s.
+- [x] FX layer **BREAKDOWN** (assignable): every track but DRUM low-passed to ~400 Hz over half a beat.
+- [ ] Half time as part of BREAKDOWN (the sequencer at half speed while held): not done.
+- [ ] Master: a gentle "glue" bus compressor before the existing limiter (not done: it would change every
+  preset's sound and render, so it needs its own switch in the settings first).
 
 ### Phase 5 — release
-- Demo project (4 slots: verse, chorus, breakdown, solo) in the factory set; a one-page manual (PDF) for the gift.
+- [x] Six demo clips (riff bank + METAL KIT + the beat library), rendered by `tests/insert_test.c` into the
+  `test-renders` artifact, their levels in the log.
+- [x] The MOSHPIT Quick Guide (a Claude doc; exports to PDF / Word).
+- [ ] A demo project in the factory set (needs the project format's factory slots).
 - GitHub release with the `.fwsc`, checksums, licences (as Felucca's `--release` build produces).
 - Optional: submit to thefirmwarehub.com.
 
