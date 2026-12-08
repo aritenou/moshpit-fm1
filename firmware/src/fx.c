@@ -762,9 +762,11 @@ AMP_RAM static void amp_loop(ins_t *s, int32_t *b, uint32_t n, int32_t tw, int32
 static __attribute__((noinline)) void ins_amp(ins_t *s, const track_t *t, int32_t *b, uint32_t n, int32_t tw)
 {
     int32_t a = t->p[P_IA];
+    void (*volatile run)(ins_t *, int32_t *, uint32_t, int32_t, int32_t, int32_t, int32_t) = amp_loop;   /* (XIP ->
+                                                         * RAM: a direct call does not reach; through a pointer) */
     if (!amp_ready)
         amp_build();
-    amp_loop(s, b, n, tw, 4096 + a * a * 12, ins_lpk(t->p[P_IB]), LEVEL_Q12[t->p[P_IC] & 127]);   /* GAIN Q12 1..48x */
+    run(s, b, n, tw, 4096 + a * a * 12, ins_lpk(t->p[P_IB]), LEVEL_Q12[t->p[P_IC] & 127]);   /* GAIN Q12 1..48x */
 }
 
 /* SOFT .. FUZZ: low cut -> DRIVE -> shape -> TONE -> LEVEL -> DC blocker; CRUSH: held sample -> bits -> LPF */
