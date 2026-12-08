@@ -36,6 +36,10 @@ static void draw_about_qr(int32_t x, int32_t y)
 enum { MC_TEXT, MC_TITLE, MC_URL };
 typedef struct { const char *text; uint8_t kind; } menu_credit_t;
 static const menu_credit_t MENU_CREDITS[] = {
+    {"MOSHPIT", MC_TITLE},                  /* MOSHPIT: the fork's own line first (GPL-3.0: where its source is) */
+    {"A fork of Felucca for metal: AMP, the METAL kit, TRIT chords / GPL-3.0-only", MC_TEXT},
+    {"https://github.com/aritenou/moshpit-fm1", MC_URL},
+    {"", MC_TEXT},
     {"H\xFCgelton Instruments", MC_TITLE},  /* Felucca's own: above; these are ours too */
     {"Leo Kuroshita", MC_TEXT},
     {"The DRUM engine: GPL-3.0", MC_TEXT},
@@ -122,9 +126,9 @@ static int32_t menu_document(int32_t y, int draw)
 {
     uint32_t i;
     if (draw) {
-        cv_text(6, y + 2, &AF_L, "FELUCCA", T_THEME);
-        cv_text(6, y + 38, &AF_S, "Multi-engine synthesizer", T_TEXT);
-        cv_text(6, y + 58, &AF_M, FELUCCA_VERSION, T_THEME);
+        cv_text(6, y + 2, &AF_L, "MOSHPIT", T_THEME);   /* MOSHPIT: its name and version; Felucca's below */
+        cv_text(6, y + 38, &AF_S, "Metal groovebox on Felucca", T_TEXT);
+        cv_text(6, y + 58, &AF_M, MOSHPIT_VERSION " / " FELUCCA_VERSION, T_THEME);
         cv_text_r(232, y + 61, &AF_S, __DATE__, T_MID, T_BG);
         cv_text(6, y + 82, &AF_S, "(C) 2026 Leo Kuroshita", T_TEXT);
         cv_text(6, y + 100, &AF_S, "H\xFCgelton Instruments", T_TEXT);
@@ -150,6 +154,7 @@ static int32_t menu_document(int32_t y, int draw)
     y = menu_text("NO WARRANTY", y, T_TEXT, draw);
     y = menu_text("Full notices in source:", y + 8, T_TEXT, draw);
     y = menu_text("github.com/hugelton/Felucca", y, T_MID, draw);
+    y = menu_text("github.com/aritenou/moshpit-fm1", y, T_MID, draw);
     return y + 4;
 }
 static int32_t menu_scroll_max(void)

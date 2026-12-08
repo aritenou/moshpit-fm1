@@ -15,7 +15,7 @@ and with the power cut in the middle of a flash write.
 
 Every test prints one line ending in ok / FAIL / info; the exit status is the number of FAILs.
 """
-import argparse, array, hashlib, json, os, shutil, subprocess, sys, tempfile
+import argparse, array, hashlib, json, os, re, shutil, subprocess, sys, tempfile
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--fwsc", required=True)
@@ -55,6 +55,8 @@ def package_tests():
             return
         report("package: a community identity FM-1_<digits> (the Hub's and the flasher's rule)",
                fm1proto.community_identity(pkg.product), pkg.product)
+        report("package: MOSHPIT's own identity FM-1_6xx (not Felucca's 9xx, Skiff's 722 or Matryoshka's 700)",
+               re.fullmatch(r"FM-1_6\d\d", pkg.product) is not None, pkg.product)
         report("package: flash image 16 KiB .. 1020 KiB, 4 KiB aligned; one loader under 32 KiB", True,
                f"flash {pkg.flash['size']} B, loader {pkg.loader['size']} B")
         ident = fm1proto.package_loader_identity(pkg)
