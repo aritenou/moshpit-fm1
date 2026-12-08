@@ -632,7 +632,7 @@ static void test_preset_amp(void)
         }
     printf("insert:   %u presets with AMP on their INSERT\n", (unsigned)with);
     ck("presets: the riff bank loads AMP (its GAIN TONE LEVEL, MIX full); the others leave the INSERT OFF",
-       ok && with >= 6u);
+       ok && with >= 7u);
 }
 
 /* MOSHPIT demos: the riff bank, the METAL KIT and BEAT's library together, a WAV each (the test-renders artifact) */

@@ -435,6 +435,8 @@ static const preset_t FM6_PRESETS[] = {
     {"MARIMBA", {0, 0, 0, 0, 0, 0, 0, 5}, {0, 0, 127, 0}, 0, 0, FX(0, 0, 25, 40), PAT(3)},
     {"ORGAN", {0, 0, 0, 0, 0, 0, 0, 6}, {0, 0, 127, 0}, 0, 0, FX(10, 40, 0, 30), PAT(6)},
     {"PLUCK", {0, 0, 0, 0, 0, 0, 0, 7}, {0, 0, 127, 0}, 0, 0, FX(0, 20, 35, 30), PAT(13)},
+    /* MOSHPIT: FM BASS's patch driven hard (feedback, more modulator level and envelope, a little detune) into AMP */
+    {"FM GROWL", {0, 4, 20, 0, 20, 0, 10, 2}, {0, 0, 127, 0}, 0, 1, FX(0, 0, 0, 10), INS(INS_AMP, 100, 76, 88)},
 };
 
 static const engine_t ENG_FM6 = {
