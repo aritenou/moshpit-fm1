@@ -1398,19 +1398,20 @@ static void splash_blood(int32_t hb)
     const int32_t x0 = SPL_X0 + SPL_PAD, w = SPL_SQ - 2 * SPL_PAD, mid = SPL_X0 + SPL_SQ / 2;
     const int32_t top = mid - 12, bar = 7;
     uint32_t k;
+    uint16_t c = settings.palette < NPALETTES && str_eq(UI_PALETTES[settings.palette].name, "BLOOD") ? T_THEME : T_REC;
     if (top - 6 < SPL_X0 + hb || mid + 26 + 4 > SPL_X0 + SPL_SQ - hb)
         return;                                       /* (a font too tall to leave it room: no bar) */
-    lcd_fill((uint32_t)x0, (uint32_t)top, (uint32_t)w, (uint32_t)bar, T_REC);
+    lcd_fill((uint32_t)x0, (uint32_t)top, (uint32_t)w, (uint32_t)bar, c);   /* (BLOOD: its red, not the orange REC) */
     for (k = 0; k < sizeof TOOTH; k++) {              /* the teeth: 8 px wide steps of the bar's top */
         uint32_t tx = (uint32_t)x0 + k * 8u, tw = k + 1u < sizeof TOOTH ? 8u : (uint32_t)(x0 + w) - tx;
         if (tx >= (uint32_t)(x0 + w))
             break;
-        lcd_fill(tx + 2u, (uint32_t)(top - TOOTH[k]), tw > 4u ? tw - 4u : tw, TOOTH[k], T_REC);
+        lcd_fill(tx + 2u, (uint32_t)(top - TOOTH[k]), tw > 4u ? tw - 4u : tw, TOOTH[k], c);
     }
     for (k = 0; k < sizeof DRIP / sizeof DRIP[0]; k++) {   /* the drips: a 3 px stem, a 5 px drop at its end */
         uint32_t dx = (uint32_t)SPL_X0 + DRIP[k][0], len = DRIP[k][1];
-        lcd_fill(dx, (uint32_t)(top + bar), 3u, len, T_REC);
-        lcd_fill(dx - 1u, (uint32_t)(top + bar) + len, 5u, 4u, T_REC);
+        lcd_fill(dx, (uint32_t)(top + bar), 3u, len, c);
+        lcd_fill(dx - 1u, (uint32_t)(top + bar) + len, 5u, 4u, c);
     }
 }
 static void draw_splash(void)
