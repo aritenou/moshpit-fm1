@@ -553,8 +553,26 @@ static int demos(const char *dir)
     return (int)n;
 }
 
+/* MOSHPIT: AMP's one-table curve against its two stages computed in full, over the whole driven range */
+static void test_amp_table(void)
+{
+    int32_t v, worst = 0, b0 = softclip(6000);
+    amp_build();
+    for (v = -300000; v <= 300000; v += 7) {
+        int32_t y = softclip(v), d;
+        y = softclip(y * 3 + 6000) - b0;
+        y -= y >> 3;
+        d = amp_curve(v) - y;
+        d = d < 0 ? -d : d;
+        worst = d > worst ? d : worst;
+    }
+    printf("insert:   AMP table vs the two stages: worst %d LSB\n", (int)worst);
+    ck("AMP: the one-table curve within 4 LSB of the two stages (the same sound, a third of the work)", worst <= 4);
+}
+
 int main(int argc, char **argv)
 {
+    test_amp_table();
     test_identity();
     test_types();
     test_glide();
