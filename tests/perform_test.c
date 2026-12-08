@@ -1123,6 +1123,38 @@ static int test_map(void)
             perf_begin(CTL);
         ok &= perf_dive_q8 == 0;
         bad += check("DIVE (MOSHPIT): about -12 semitones after half a beat, -24 after one, back to 0 in 0.15 s", ok);
+        {   /* BREAKDOWN: a synth track's highs go, the DRUM track's stay; open again after 0.1 s */
+            static int32_t sq[CTL];
+            uint32_t ti, nz = 0, dz = 0;
+            uint8_t e0 = trk[0].eng_req, e3 = trk[3].eng_req;
+            trk[0].eng_req = 0;                         /* (track 1 ANALOG, track 4 DRUM, as at power-on) */
+            trk[3].eng_req = ENGI_DRUM;
+            for (ti = 0; ti < NTRK; ti++)
+                if (perf_drum(ti)) dz = ti + 1u; else if (!nz) nz = ti + 1u;
+            perf_held = PF_BIT(PF_BRK);
+            for (i = 0; i < beat_samples() / CTL; i++)
+                perf_begin(CTL);
+            ok = pf.bk == BRK_LOW && nz && dz && ((pf.mute >> (nz - 1u)) & 1u);
+            {   /* a 5.5 kHz square through it: about 1/14 left */
+                int32_t pk = 0;
+                for (uint32_t rep = 0; rep < 8u; rep++) {
+                    for (uint32_t j = 0; j < CTL; j++) sq[j] = (j / 4u) & 1u ? 20000 : -20000;
+                    perf_mute(nz - 1u, sq, CTL);
+                }
+                for (uint32_t j = 0; j < CTL; j++) pk = sq[j] > pk ? sq[j] : -sq[j] > pk ? -sq[j] : pk;
+                ok &= pk < 2000;
+                for (uint32_t j = 0; j < CTL; j++) sq[j] = (j / 4u) & 1u ? 20000 : -20000;
+                perf_mute(dz - 1u, sq, CTL);            /* (the DRUM track: as it is) */
+                ok &= sq[0] == -20000 && sq[4] == 20000;
+            }
+            perf_held = 0;
+            for (i = 0; i < BRK_UP / CTL + 2u; i++)
+                perf_begin(CTL);
+            ok &= pf.bk == BRK_OPEN && !pf.bz[nz - 1u][0];
+            trk[0].eng_req = e0;
+            trk[3].eng_req = e3;
+            bad += check("BREAKDOWN (MOSHPIT): synth tracks low-passed to ~400 Hz over half a beat, DRUM untouched, open in 0.1 s", ok);
+        }
     }
     return bad;
 }
@@ -1456,8 +1488,8 @@ static int test_throw(void)
         perf_map_put(m, 0, PF_RTHR);
         perf_map_put(m, 1, PF_ETHR);
         ok = (m[0] & 31u) == 14u && ((m[0] >> 5 | m[1] << 3) & 31u) == 15u && perf_map_of(m, 0) == PF_RTHR &&
-             perf_map_of(m, 1) == PF_ETHR && PF_NFX == 16 &&   /* (MOSHPIT: KILL 16, DIVE 17) */ PF_DEF[12] == PF_RTHR && PF_DEF[13] == PF_ETHR;
-        m[0] = (uint8_t)((m[0] & ~31u) | 18u);         /* code 18: a later firmware's effect -> the key's default */
+             perf_map_of(m, 1) == PF_ETHR && PF_NFX == 17 &&   /* (MOSHPIT: KILL 16, DIVE 17, BREAKDOWN 18) */ PF_DEF[12] == PF_RTHR && PF_DEF[13] == PF_ETHR;
+        m[0] = (uint8_t)((m[0] & ~31u) | 19u);         /* code 19: a later firmware's effect -> the key's default */
         ok &= perf_map_of(m, 0) == PF_DEF[0];
         perf_map_put(m, 12, PF_RTHR);                   /* D5's default: code 0 */
         ok &= perf_map_of(m, 12) == PF_RTHR && !(m[7] & 0xF0u) && !(m[8] & 1u);

@@ -50,6 +50,8 @@ enum { PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_OUP, P
        PF_KILL,                               /* MOSHPIT: KILL, every track muted while held (the band stops dead) */
        PF_DIVE,                               /* MOSHPIT: DIVE, a whammy dive: the synth tracks bend down 2 octaves
                                                * over a beat while held, back up in 0.15 s when let go */
+       PF_BRK,                                /* MOSHPIT: BREAKDOWN, every track but DRUM low-passed down to ~400 Hz
+                                               * over half a beat while held (the drums stay full), open in 0.1 s */
        PF_M1, PF_N = PF_M1 + NTRK };
 #define PF_NFX PF_M1                          /* the effects a white key can hold */
 #define PF_KEYS 16u                           /* the white keys F3 .. G5 */
@@ -81,6 +83,9 @@ enum { BM_NONE, BM_LOOP, BM_TAPE, BM_FRZ, BM_HARM };
 #define THR_FB 22938                          /* ECHO THROW: the delay's feedback while held at least this, Q15 (0.7) */
 #define DIVE_Q8 (24 * 256)                    /* MOSHPIT DIVE: its depth, Q8 semitones (2 octaves) */
 #define DIVE_UP 6615u                         /* .. back up over this many samples (0.15 s) */
+#define BRK_OPEN 65535                        /* MOSHPIT BREAKDOWN: its one-pole coefficient open (no filter), Q16 */
+#define BRK_LOW 3730                          /* .. closed: ~400 Hz (2 pi 400 / 44100) */
+#define BRK_UP 4410u                          /* .. open again over this many samples (0.1 s) */
 
 /* the white keys' effects by default (1.1.5's ten, then FLANGER and PHASER, 1.5.1's REV THROW and ECHO THROW on D5
  * and E5; PF_N: none) */
@@ -151,7 +156,8 @@ static struct {
     int32_t fw, pw;                    /* their shares, Q15 */
     uint32_t fwp, fn;                  /* FLANGER: the frame written next; frames written since it started */
     int32_t px[2][PH_ST], py[2][PH_ST], pfb[2];   /* PHASER: each stage's last input and output, L and R; the fed back */
-} pf = {.src = PF_N, .next = PF_N, .lc = PF_TOP, .mg = {32768, 32768, 32768, 32768}};
+    int32_t bk, bz[NTRK][2];           /* MOSHPIT BREAKDOWN: the coefficient now (Q16), each track's two one-poles */
+} pf = {.src = PF_N, .next = PF_N, .lc = PF_TOP, .mg = {32768, 32768, 32768, 32768}, .bk = BRK_OPEN};
 
 static int16_t fl_buf[FL_LEN][2];      /* FLANGER's line: L R, at half the level (headroom) */
 
@@ -301,6 +307,9 @@ static void perf_buf_select(uint32_t e)
     pf.next = (uint8_t)e;
 }
 
+/* MOSHPIT: track k plays DRUM (BREAKDOWN leaves it full) */
+static int perf_drum(uint32_t k) { return ENGINES[eng_idx(trk[k % NTRK].eng_req)] == &ENG_DRUM; }
+
 /* each block, after the keys (seq.c) and before the parts: what runs, the 1/16, the filters, the mutes.
  * Returns 1 when a stage has something to do */
 static __attribute__((noinline)) int perf_begin(uint32_t n)
@@ -315,6 +324,14 @@ static __attribute__((noinline)) int perf_begin(uint32_t n)
         int32_t up = (int32_t)(DIVE_Q8 * n / DIVE_UP) + 1;
         perf_dive_q8 = held & PF_BIT(PF_DIVE) ? (perf_dive_q8 - dn < -DIVE_Q8 ? -DIVE_Q8 : perf_dive_q8 - dn)
                                               : (perf_dive_q8 + up > 0 ? 0 : perf_dive_q8 + up);
+    }
+    if ((held & PF_BIT(PF_BRK)) || pf.bk != BRK_OPEN) {   /* MOSHPIT: BREAKDOWN's coefficient glides */
+        int32_t dn = (int32_t)((uint32_t)(BRK_OPEN - BRK_LOW) * n / ((beat_samples() >> 1) | 1u)) + 1;
+        int32_t up = (int32_t)((uint32_t)(BRK_OPEN - BRK_LOW) * n / BRK_UP) + 1;
+        pf.bk = held & PF_BIT(PF_BRK) ? (pf.bk - dn < BRK_LOW ? BRK_LOW : pf.bk - dn)
+                                      : (pf.bk + up > BRK_OPEN ? BRK_OPEN : pf.bk + up);
+        if (pf.bk == BRK_OPEN)
+            memset(pf.bz, 0, sizeof pf.bz);           /* open: nothing runs, from rest next time */
     }
     if (!held && !pf.busy && !(perf_k[0] | perf_k[1] | perf_k[2])) {   /* idle: the clock only */
         pf.ph += n;
@@ -377,17 +394,32 @@ static __attribute__((noinline)) int perf_begin(uint32_t n)
     }
     pf.mute = 0;
     for (k = 0; k < NTRK; k++)
-        if (((held >> (PF_M1 + k)) & 1u) || pf.mg[k] != 32768)
-            pf.mute |= (uint8_t)(1u << k);
+        if (((held >> (PF_M1 + k)) & 1u) || pf.mg[k] != 32768 || (pf.bk != BRK_OPEN && !perf_drum(k)))
+            pf.mute |= (uint8_t)(1u << k);              /* (MOSHPIT: BREAKDOWN's filter runs in perf_mute too) */
     pf.busy = 1;
     return 1;
 }
 
+/* MOSHPIT BREAKDOWN: track k's two one-pole low-passes at pf.bk (not on a DRUM track) */
+static void perf_brk(uint32_t k, int32_t *b, uint32_t n)
+{
+    uint32_t i, c = (uint32_t)pf.bk;
+    int32_t z0 = pf.bz[k][0], z1 = pf.bz[k][1];
+    if (pf.bk == BRK_OPEN || perf_drum(k))
+        return;
+    for (i = 0; i < n; i++) {
+        z0 += mulq16(b[i] - z0, c);
+        z1 += mulq16(z0 - z1, c);
+        b[i] = z1;
+    }
+    pf.bz[k][0] = z0, pf.bz[k][1] = z1;
+}
 /* a track muted by its black key: its signal ramps to 0 and back (fx.c mix_part, after the SLICER) */
 static __attribute__((noinline)) void perf_mute(uint32_t k, int32_t *b, uint32_t n)
 {
     uint32_t i;
     int32_t g = pf.mg[k], t = (pf.act >> (PF_M1 + k)) & 1u ? 0 : 32768;
+    perf_brk(k, b, n);
     for (i = 0; i < n; i++) {
         g += clamp(t - g, -SL_SLOPE, SL_SLOPE);
         b[i] = mulq16(b[i], (uint32_t)g << 1);
@@ -399,10 +431,12 @@ static __attribute__((noinline)) void perf_mute_sd(uint32_t k, int32_t *b, int32
 {
     uint32_t i;
     int32_t g = pf.mg[k], t = (pf.act >> (PF_M1 + k)) & 1u ? 0 : 32768;
+    uint32_t open = pf.bk == BRK_OPEN || perf_drum(k) ? 65536u : (uint32_t)pf.bk;   /* (BREAKDOWN: the side as open) */
+    perf_brk(k, b, n);
     for (i = 0; i < n; i++) {
         g += clamp(t - g, -SL_SLOPE, SL_SLOPE);
         b[i] = mulq16(b[i], (uint32_t)g << 1);
-        sd[i] = mulq16(sd[i], (uint32_t)g << 1);
+        sd[i] = mulq16(mulq16(sd[i], (uint32_t)g << 1), open);
     }
     pf.mg[k] = g;
 }
