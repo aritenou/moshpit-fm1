@@ -30,6 +30,15 @@ static const tl_beat_t TL_BEATS[] = {
     {"BREAKDOWN", 0x0CCD, 0x0100, 0, 0x1111, 0x8000, 0x0101, 0x0101},     /* half time: chugs, snare on 3, floor tom */
     {"RIFF KICK", 0, 0x0100, 0x1111, 0, 0, 0x0001, 0x0100, 1},            /* the kick on the riff's notes (djent) */
 };
+static uint8_t tl_beat_k;                                /* the next BEAT (from 0 when the layer opens) */
+
+/* the track as the layer opened (OCT-): in the pool (RAM's .bss is tight), taken by layer_opened */
+static struct { step_t step[NSTEP]; motion_store_t mo; } tl_open __attribute__((section(".pool")));
+
+static uint32_t tl_len(const track_t *t) { return (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP); }
+static uint32_t tl_rnd(uint32_t n) { return n ? rng() % n : 0u; }
+static int tl_gate(const step_t *s) { return s->time == ST_NOTE && s->n; }
+static uint32_t tl_lane(const step_t *s, uint32_t l) { return (step_lanes(s) >> l) & 1u; }
 /* RIFF KICK's riff: the first other track that is not DRUM and has a note in its steps; 0 = none */
 static const track_t *tl_riff(const track_t *t)
 {
@@ -44,15 +53,6 @@ static const track_t *tl_riff(const track_t *t)
     }
     return 0;
 }
-static uint8_t tl_beat_k;                                /* the next BEAT (from 0 when the layer opens) */
-
-/* the track as the layer opened (OCT-): in the pool (RAM's .bss is tight), taken by layer_opened */
-static struct { step_t step[NSTEP]; motion_store_t mo; } tl_open __attribute__((section(".pool")));
-
-static uint32_t tl_len(const track_t *t) { return (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP); }
-static uint32_t tl_rnd(uint32_t n) { return n ? rng() % n : 0u; }
-static int tl_gate(const step_t *s) { return s->time == ST_NOTE && s->n; }
-static uint32_t tl_lane(const step_t *s, uint32_t l) { return (step_lanes(s) >> l) & 1u; }
 /* place p's action is there for this track (the lane row and BEAT: DRUM only) */
 static int tl_cell(const track_t *t, uint32_t p)
 {
