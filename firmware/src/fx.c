@@ -746,7 +746,12 @@ static __attribute__((noinline)) void ins_amp(ins_t *s, const track_t *t, int32_
     } else
         d1 = d0 - (int32_t)(((uint32_t)d0 * (AMP_DUCK_REL * n)) >> 16) - (d0 > 0);
     d1 = d1 < 0 ? 0 : d1;
-    dstep = n ? (d1 - d0) / (int32_t)n : 0;
+    {   /* the duck folded into LEVEL: LEVEL x (1 - duck), a straight line over the block (one add a sample) */
+        int32_t l0 = (int32_t)(((uint32_t)lvl * (uint32_t)(32768 - d0)) >> 15);   /* (LEVEL_Q12 < 2^14: 32 bits) */
+        int32_t l1 = (int32_t)(((uint32_t)lvl * (uint32_t)(32768 - d1)) >> 15);
+        dstep = n ? ((l1 - l0) << 8) / (int32_t)n : 0;
+        lvl = l0 << 8;                                  /* (Q8 more, so the step is not lost to rounding) */
+    }
     for (i = 0; i < n; i++) {
         int32_t x = b[i], y, v;
         w += clamp(tw - w, -SL_SLOPE, SL_SLOPE);
@@ -762,13 +767,10 @@ static __attribute__((noinline)) void ins_amp(ins_t *s, const track_t *t, int32_
         sa += mulq16(y - sa, 16260u);                   /* the scoop: (LP 2 kHz - LP 300 Hz) / 2 taken out */
         sb += mulq16(y - sb, 2795u);
         y -= (sa - sb) >> 1;
-        y = (((y + 8) >> 4) * lvl) >> 12;               /* LEVEL */
+        lvl += dstep;
+        y = (((y + 8) >> 4) * (lvl >> 8)) >> 12;        /* LEVEL (and KICK DUCK) */
         dc += ((y << 8) - dc) >> 9;                     /* DC blocker, ~14 Hz */
         y -= dc >> 8;
-        if (d0 | d1) {                                  /* KICK DUCK */
-            d0 += dstep;
-            y = mulq16(y, (uint32_t)(32768 - d0) << 1);
-        }
         b[i] = pf_mix(x, y, w);
     }
     s->duck = d1;
