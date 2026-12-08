@@ -45,16 +45,16 @@ marked `MOSHPIT` in the source, and covered by the existing tests.
     sample) is within budget; `BUDGET_UPDATE=1` once accepted.
 
 ### Phase 1 — make it Moshpit
-- Rebrand: splash ("MOSHPIT", version `v1.8.4-mosh0.x`), ABOUT page, a red/black palette ("BLOOD") in
-  `tools/gen_ui_palettes.py`; update `tests/ui_render.c`'s expected splash text.
-- Own package identity (`FELUCCA_ID` / `tools/build.py PRODUCT`) so the installer and the firmware hub can tell
-  Moshpit from Felucca — check what the update loader and `fm1_install.py` key on first.
+- [x] Splash ("MOSHPIT", `v0.1 / ` Felucca's version, the blood drip) and the ABOUT page (name, versions, source).
+- [ ] A red/black palette ("BLOOD") in `tools/gen_ui_palettes.py`.
+- [x] Own package identity `FM-1_666` (release builds `FM-1_6XY`); the update loader keeps `ota-FM-1_900`, which
+  every installer's community-loader rule expects. Checked by the community tests.
 - First test on the real FM-1 (see "Testing on hardware" below).
 
 ### Phase 2 — the riff machine
-- **Riff preset bank** for ANALOG / TRIO / FM6: "CHUG" (palm-muted saw, short decay), "LEAD" (detuned saws + AMP),
-  "DJENT" (low, tight, gated), "DOOM" (slow, fuzzy, sub), "TREMOLO" (fast-picked single notes for black metal),
-  "FM GROWL" (FM6 bass). Each preset ships with AMP on its INSERT.
+- [x] **Riff preset bank**: ANALOG CHUG, METAL LEAD, DJENT, DOOM, TREMOLO and TRIO GROWL BASS, each with AMP on its
+  INSERT (`preset_t.ins`, appended). Felucca-Engines is vendored in `firmware/engines` (MIT) to carry them.
+- [ ] FM6 "FM GROWL" (needs its own generated patch: `tools/` fm6 patches).
 - **Palm mute on velocity/accent**: accented steps open; unaccented steps get a shorter decay and a lower cutoff
   (a per-track switch, implemented through the modulation matrix's velocity source if possible, else a new MOD
   destination).
