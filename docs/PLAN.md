@@ -46,7 +46,7 @@ marked `MOSHPIT` in the source, and covered by the existing tests.
 
 ### Phase 1 — make it Moshpit
 - [x] Splash ("MOSHPIT", `v0.1 / ` Felucca's version, the blood drip) and the ABOUT page (name, versions, source).
-- [ ] A red/black palette ("BLOOD") in `tools/gen_ui_palettes.py`.
+- [x] BLOOD palette (`tools/gen_ui_palettes.py`; the splash drip in its red).
 - [x] Own package identity `FM-1_666` (release builds `FM-1_6XY`); the update loader keeps `ota-FM-1_900`, which
   every installer's community-loader rule expects. Checked by the community tests.
 - First test on the real FM-1 (see "Testing on hardware" below).
@@ -60,23 +60,20 @@ marked `MOSHPIT` in the source, and covered by the existing tests.
   destination).
 - **Drop tunings**: global TUNE already exists; add a quick "DROP" transpose in the SCL layer (−2, −5, −7 semitones)
   so C4 on the keys plays the open low string.
-- Scales: Phrygian dominant (the "Middle Eastern" metal scale) and Hungarian minor appended to `N_SCALE`.
+- [x] Scales PHDOM (Phrygian dominant) and HUNG (Hungarian minor), appended; the SCL layer's grid scrolls.
 
 ### Phase 3 — the drummer
-- **BPM to 300** (`G_BPM` max): audit everything derived from BPM (clock tables, delay sync limits, LFO sync,
-  ENV SYNC, SLICER, swing, MIDI clock out) and the tests that sweep the tempo.
-- **Metal beat library** for SEQ TOOLS → BEAT on DRUM tracks: blast beat (traditional and hammer), skank beat,
-  d-beat, gallop (8th + two 16ths), double-bass 16ths, half-time breakdown, "djent" syncopated kick
-  following the riff track's rhythm.
-- **Kick follows riff**: a SEQ TOOL that copies the rhythm of the selected synth track onto the kick lane
-  (the core of djent / breakdown programming).
+- [x] **BPM to 300**: every tempo-derived length divides by it (no overflow); external MIDI clock to 300; LFO SYNC
+  and SLICER tests sweep 300. (The metal stress test still runs at 240.)
+- [x] **Metal beat library** on SEQ TOOLS > BEAT (each press the next): BASIC, BLAST, HAMMER BLAST, SKANK, D-BEAT,
+  GALLOP, DOUBLE BASS, BREAKDOWN, RIFF KICK (the kick on the first riff track's notes and accents).
 - Fills: a tom-roll and a snare-roll generator on FILL.
 
 ### Phase 4 — mix and performance
 - **Kick-keyed tightness**: duck the riff tracks a few dB under the kick (sidechain), as Felucca's compressor work
   elsewhere shows is affordable.
-- **FX layer additions**: "BREAKDOWN" (momentary half-time + low-pass on everything but drums), "STOP" (hard mute all
-  tracks for a stab, release on the next downbeat), "DIVE" (pitch drop on synth tracks like a whammy dive).
+- [x] FX layer **KILL** (F5 by default): every track muted while held.
+- [ ] FX layer "BREAKDOWN" (half-time + low-pass but drums), "DIVE" (whammy pitch drop).
 - Master: a gentle "glue" bus compressor before the existing limiter.
 
 ### Phase 5 — release
