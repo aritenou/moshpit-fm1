@@ -200,7 +200,8 @@ def emulator_tests():
 # (web/EDITOR_PROTOCOL.md), kept by RESTORE LAST's autosave, then measured as the emulator tests above:
 # three synth tracks of power chords (3 notes on all 16 steps: 9 notes a step for 8 voices, so voices are
 # stolen all the time), a METAL KIT blast (kick + hats every 16th, snare, crash), AMP on every track,
-# 240 BPM. Each scenario also runs with the INSERT OFF, so AMP's own cost shows.
+# 240 BPM. Each scenario also runs with the INSERT OFF, so AMP's own cost shows. Then ANALOG + AMP x4 at 300 BPM, the
+# top tempo (blast beats), which must be as clean.
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
@@ -242,7 +243,7 @@ def t_step(t, i, notes=(), hit=0, acc=0, vel=100):
     return sx(30, t, i, len(notes), *n, 0, 0, vel, hit & 127, acc & 127, (hit >> 7) | (acc >> 7) << 1)
 
 
-def metal_script(synth_eng, insert):
+def metal_script(synth_eng, insert, bpm=240):
     """(USB messages with their times, what the tracks must hold)"""
     msgs, want = [], {}
     for t in range(4):
@@ -263,7 +264,7 @@ def metal_script(synth_eng, insert):
         want[t] = {"engine": ENG_DRUM if drum else synth_eng, P["P_ITYPE"]: insert}
         if drum:
             want[t][P["P_E0"]] = DK_METAL
-    msgs.append(g_set(G["G_BPM"], 240))
+    msgs.append(g_set(G["G_BPM"], bpm))
     timed = ";".join(f"{4000 + 25 * k}:{m}" for k, m in enumerate(msgs))
     return timed, want
 
@@ -353,15 +354,16 @@ FM6_AMP_STRICT_MAX = 40
 def metal_tests():
     play = "3000:PLAY,3100:PLAY^"
     floors = {}
-    for name, eng, ins in (("riff ANALOG + METAL, AMP x4", ENG_ANALOG, IT_AMP),
-                           ("riff ANALOG + METAL, INSERT OFF", ENG_ANALOG, IT_OFF),
-                           ("heavy FM6 + METAL, AMP x4", ENG_FM6, IT_AMP),
-                           ("heavy FM6 + METAL, INSERT OFF", ENG_FM6, IT_OFF)):
+    for name, eng, ins, bpm in (("riff ANALOG + METAL, AMP x4", ENG_ANALOG, IT_AMP, 240),
+                                ("riff ANALOG + METAL, INSERT OFF", ENG_ANALOG, IT_OFF, 240),
+                                ("heavy FM6 + METAL, AMP x4", ENG_FM6, IT_AMP, 240),
+                                ("heavy FM6 + METAL, INSERT OFF", ENG_FM6, IT_OFF, 240),
+                                ("blast ANALOG + METAL, AMP x4, 300 BPM", ENG_ANALOG, IT_AMP, 300)):   # MOSHPIT's top tempo
         tag = "metal_" + name.split()[0] + ("_amp" if ins else "_off")
         flash = os.path.abspath(os.path.join(A.out, tag + ".flash.bin"))
         if os.path.exists(flash):
             os.remove(flash)
-        sends, want = metal_script(eng, ins)
+        sends, want = metal_script(eng, ins, bpm)
         n = sends.count(";") + 1
         q = ";".join(f"{8000 + 50 * t}:{t_dump(t)}" for t in range(4))
         rc, out = shot_usb(tag + "_setup", 100000, sends + ";" + q, flash)   # set up, then 90 s idle: the autosave
