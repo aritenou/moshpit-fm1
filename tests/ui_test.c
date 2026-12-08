@@ -6869,7 +6869,7 @@ static void tl_drum(void)
 static int test_metal_beats(void)
 {
     static const char *const NAME[] = {"BASIC BEAT", "BLAST BEAT", "HAMMER BLAST", "SKANK BEAT", "D-BEAT", "GALLOP",
-                                       "DOUBLE BASS", "BREAKDOWN", "BASIC BEAT"};
+                                       "DOUBLE BASS", "BREAKDOWN", "NO RIFF: BACKBEAT", "BASIC BEAT"};
     uint32_t k, ok = 1;
     int bad = 0;
     ui_power_on();
@@ -6890,7 +6890,7 @@ static int test_metal_beats(void)
             ok &= tl_lanes_of(TSEL, DV_KICK) == 0x0CCDu && tl_lanes_of(TSEL, DV_SNARE) == 0x0100u &&
                   tl_lanes_of(TSEL, DV_TOM) == 0x8000u && tl_lanes_of(TSEL, DV_HATO) == 0x1111u;
     }
-    bad += check("  E4 BEAT pressed again: BLAST, HAMMER, SKANK, D-BEAT, GALLOP, DOUBLE BASS, BREAKDOWN, round to BASIC", ok);
+    bad += check("  E4 BEAT pressed again: BLAST, HAMMER, SKANK, D-BEAT, GALLOP, DOUBLE BASS, BREAKDOWN, RIFF KICK, round to BASIC", ok);
     btn_up(B_SEQ); frame();
     btn_down(B_SEQ); frame();
     tl_key(6);
@@ -6901,6 +6901,26 @@ static int test_metal_beats(void)
     hold(B_SAVE);                                       /* one undo: the BASIC of the press before */
     ok &= tl_lanes_of(TSEL, DV_KICK) == 0x1111u && tl_lanes_of(TSEL, DV_SNARE) == 0x1010u;
     bad += check("  the layer opened again: BEAT starts at BASIC; SAVE held takes back one BEAT", ok);
+    {   /* RIFF KICK: track 2's notes (steps 1 2 4 7, the 4th accented) on the kick, snare on 3, crash on 1 */
+        track_t *r = &trk[1];
+        uint32_t i;
+        for (i = 0; i < NSTEP; i++)
+            step_clear(&r->step[i]);
+        r->p[P_SLEN] = 8;
+        for (i = 0; i < 8u; i++)
+            if (i == 0u || i == 1u || i == 3u || i == 6u) {
+                r->step[i].n = 1; r->step[i].note[0] = 40; r->step[i].time = ST_NOTE; r->step[i].vel = 100;
+                r->step[i].flags = i == 3u ? SF_ACCENT : 0u;
+            }
+        btn_down(B_SEQ); frame();
+        for (i = 0; i < 9u; i++)
+            tl_key(6);
+        ok = TSEL != r && msg_is("RIFF KICK T2") && tl_lanes_of(TSEL, DV_KICK) == 0x4B4Bu &&
+             tl_lanes_of(TSEL, DV_SNARE) == 0x0100u && ((step_accents(&TSEL->step[3]) >> DV_KICK) & 1u) &&
+             ((step_accents(&TSEL->step[11]) >> DV_KICK) & 1u) && !((step_accents(&TSEL->step[0]) >> DV_KICK) & 1u);
+        btn_up(B_SEQ); frame();
+        bad += check("  RIFF KICK: the kick on track 2's notes (its LEN repeated, its accents), snare on 3", ok);
+    }
     return bad;
 }
 

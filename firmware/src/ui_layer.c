@@ -1028,10 +1028,13 @@ static void layer_glo(void)
     }
 }
 static void layer_scl(void)                             /* KNOB 2's scales, 4 x 4, the one now selected */
-{
-    uint32_t i, sc = (uint32_t)TSEL->p[P_SCALE];
-    for (i = 0; i < 16u && i <= (uint32_t)TP[P_SCALE].max; i++) {
-        int32_t x = LC_X(i % 4u), y = 4 + 29 * (int32_t)(i / 4u);
+{                                                       /* (MOSHPIT: 18 scales: four rows of them, scrolled so the */
+    uint32_t i, sc = (uint32_t)TSEL->p[P_SCALE], n = (uint32_t)TP[P_SCALE].max + 1u;   /* selected one shows) */
+    uint32_t rows = (n + 3u) / 4u, r0 = sc / 4u > 3u ? sc / 4u - 3u : 0u;
+    if (rows > 4u && r0 > rows - 4u)
+        r0 = rows - 4u;
+    for (i = r0 * 4u; i < r0 * 4u + 16u && i < n; i++) {
+        int32_t x = LC_X(i % 4u), y = 4 + 29 * (int32_t)(i / 4u - r0);
         uint16_t ink, fill = lc_fill(i == sc ? LS_SEL : LS_OFF, &ink);
         fill = lc_box(x, y, LC_W, 25, fill);
         GFX_HOOK_ALIGN(x, y, x + LC_W, y + 25, AL_HV, "scale cell name centred");
