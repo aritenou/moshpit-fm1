@@ -439,8 +439,8 @@ static int test_sound_loads(void)
                  preset_pat_hint() == 12 && ui.ppick == 12 && str_eq(PATTERNS[12].name, "ARP"));
     t->p[P_AMODE] = 2;
     before = *t;
-    for (i = 0; i < 6u; i++)                      /* several loads, into the next engine */
-        turn(EN_PRESET, 1);
+    for (i = t->preset; i < ENGINES[0]->npresets; i++)   /* several loads, into the next engine (MOSHPIT: from the */
+        turn(EN_PRESET, 1);                       /* preset's place, the riff bank made ANALOG's list longer) */
     bad += check("browsing on, into another engine: the steps still untouched", t->eng_req != before.eng_req &&
                  !memcmp(t->step, before.step, sizeof t->step) && t->p[P_AMODE] == 2);
     bad += check("browsing keeps the copy from before the first load", undo.trk == 1u && undo.what == UNDO_SOUND &&
