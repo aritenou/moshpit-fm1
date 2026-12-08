@@ -591,6 +591,91 @@ static void test_preset_amp(void)
        ok && with >= 6u);
 }
 
+/* MOSHPIT demos: the riff bank, the METAL KIT and BEAT's library together, a WAV each (the test-renders artifact) */
+static const tl_beat_t *beat_named(const char *n)
+{
+    uint32_t k;
+    for (k = 0; k < NELEM(TL_BEATS); k++)
+        if (str_eq(TL_BEATS[k].name, n))
+            return &TL_BEATS[k];
+    return &TL_BEATS[0];
+}
+static void drums_from(track_t *d, const tl_beat_t *b, const uint16_t *kick)
+{
+    static const uint8_t LANE[6] = {DV_KICK, DV_SNARE, DV_HATC, DV_HATO, DV_TOM, DV_BELL};
+    uint32_t i, k;
+    for (i = 0; i < 16u; i++) {
+        const uint16_t m[6] = {kick ? *kick : b->kick, b->snare, b->hatc, b->hato, b->tom, b->crash};
+        uint32_t bit = 1u << i;
+        put_step(d, i, 0, 0, ST_NOTE, 0);
+        d->step[i].hit = 0;
+        d->step[i].acc = 0;
+        d->step[i].vel = 110;
+        for (k = 0; k < 6u; k++)
+            if (m[k] & bit) {
+                d->step[i].hit |= (uint8_t)(1u << LANE[k]);
+                if ((b->acc & bit) && k < 2u)
+                    d->step[i].acc |= (uint8_t)(1u << LANE[k]);
+            }
+    }
+    d->p[P_SLEN] = 16;
+    d->seq_active = 1;
+}
+static int moshpit_demos(const char *dir)
+{
+    static const struct {
+        const char *file, *eng, *preset, *beat;
+        int16_t bpm, root;                              /* root: the riff's lowest note */
+        uint16_t gate, acc;                             /* the riff's 16 steps: a note on bit k; accented */
+        uint8_t chord, kick_follows;                    /* power chords (root, fifth, octave); the kick on the riff */
+    } D[] = {
+        {"moshpit_1_chug_gallop", "ANALOG", "CHUG", "GALLOP", 180, 40, 0xDDDD, 0x1111, 1, 0},
+        {"moshpit_2_djent_riff_kick", "ANALOG", "DJENT", "RIFF KICK", 130, 35, 0x4B4B, 0x0808, 1, 1},
+        {"moshpit_3_lead_blast", "ANALOG", "METAL LEAD", "BLAST BEAT", 220, 52, 0xFFFF, 0x1111, 0, 0},
+        {"moshpit_4_doom_breakdown", "ANALOG", "DOOM", "BREAKDOWN", 90, 33, 0x0CCD, 0x0101, 1, 0},
+        {"moshpit_5_tremolo_dbeat", "ANALOG", "TREMOLO", "D-BEAT", 200, 52, 0xFFFF, 0x0000, 0, 0},
+        {"moshpit_6_growl_double_bass", "TRIO", "GROWL BASS", "DOUBLE BASS", 170, 28, 0x5555, 0x1111, 0, 0},
+    };
+    static const int8_t LEAD[16] = {0, 1, 4, 5, 7, 5, 4, 1, 0, 1, 4, 7, 8, 7, 5, 4};   /* E Phrygian dominant */
+    uint32_t n = 0, k;
+    for (k = 0; k < NELEM(D); k++) {
+        char path[512];
+        FILE *f;
+        uint32_t e = eng_by_name(D[k].eng), i, bars = 4u, frames, b;
+        track_t *r = &trk[0], *d = &trk[1];
+        fresh(e, preset_by_name(e, D[k].preset));
+        host_preset(d, ENGI_DRUM, preset_by_name(ENGI_DRUM, "METAL KIT"));
+        song.g[G_BPM] = D[k].bpm;
+        for (i = 0; i < 16u; i++) {
+            uint8_t nt[3];
+            uint32_t on = (D[k].gate >> i) & 1u;
+            nt[0] = (uint8_t)(D[k].root + (D[k].chord ? 0 : LEAD[i]));
+            nt[1] = (uint8_t)(nt[0] + 7);
+            nt[2] = (uint8_t)(nt[0] + 12);
+            put_step(r, i, on ? (D[k].chord ? 3u : 1u) : 0u, nt, on ? ST_NOTE : ST_REST,
+                     ((D[k].acc >> i) & 1u) ? SF_ACCENT : 0u);
+        }
+        r->p[P_SLEN] = 16;
+        r->seq_active = 1;
+        drums_from(d, beat_named(D[k].beat), D[k].kick_follows ? &D[k].gate : 0);
+        frames = bars * 16u * ((uint32_t)FS * 60u / (uint32_t)D[k].bpm / 4u);
+        snprintf(path, sizeof path, "%s/%s.wav", dir, D[k].file);
+        if (!(f = fopen(path, "wb")))
+            continue;
+        wav_hdr(f, frames / CTL * CTL);
+        seq_start();
+        for (b = 0; b < frames / CTL; b++) {
+            mixb(1);
+            for (i = 0; i < CTL; i++)
+                wav_put(f, out_buf[2u * i], out_buf[2u * i + 1u]);
+        }
+        seq_stop();
+        fclose(f);
+        n++;
+    }
+    return (int)n;
+}
+
 int main(int argc, char **argv)
 {
     test_amp_table();
@@ -601,8 +686,10 @@ int main(int argc, char **argv)
     test_motion();
     test_stored();
     test_cost();
-    if (argc > 1)
+    if (argc > 1) {
         printf("insert: %d demos in %s (each TYPE on a loop: two bars dry, two with it)\n", demos(argv[1]), argv[1]);
+        printf("insert: %d MOSHPIT demos in %s (the riff bank, METAL KIT, BEAT's library)\n", moshpit_demos(argv[1]), argv[1]);
+    }
     if (bad) {
         printf("INSERT TEST FAILED (%d)\n", bad);
         return 1;
