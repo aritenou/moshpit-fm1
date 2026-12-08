@@ -717,56 +717,36 @@ static inline int32_t ins_shape(uint32_t ty, int32_t v, uint32_t sh)
 static inline uint32_t ins_bits_sh(int32_t a) { return 15u - (uint32_t)(clamp(a, 0, 127) >> 3); }   /* BITS 1..16 */
 
 /* MOSHPIT: AMP's own loop (no per-sample type tests): low cut ~110 Hz -> GAIN -> the two stages (one table) -> the
- * cab's two one-poles (TONE) -> the mid scoop -> LEVEL -> DC blocker. The same steps and numbers as ins_drive had.
- * The loop runs from RAM (.ram_text: no flash fetches, no cache misses under the engines' code): it calls nothing and
- * reads no constants from the flash (build.py checks the calls); ins_amp works out its numbers first */
-#ifdef __APPLE__
-#define AMP_RAM __attribute__((noinline))
-#else
-#define AMP_RAM __attribute__((section(".ram_text"), noinline, used))
-#endif
-/* mulq16 written out: the size build does not always inline it, and the RAM loop may call nothing */
-#define AMP_MQ16(a_, k_) ((int32_t)((((a_) >> 16) * (int32_t)(k_)) + (int32_t)(((uint32_t)((a_) & 0xFFFF) * (uint32_t)(k_)) >> 16)))
-AMP_RAM static void amp_loop(ins_t *s, int32_t *b, uint32_t n, int32_t tw, int32_t g, int32_t k, int32_t lvl)
+ * cab's two one-poles (TONE) -> the mid scoop -> LEVEL -> DC blocker. The same steps and numbers as ins_drive had */
+static __attribute__((noinline)) void ins_amp(ins_t *s, const track_t *t, int32_t *b, uint32_t n, int32_t tw)
 {
     uint32_t i;
+    int32_t a = t->p[P_IA], g = 4096 + a * a * 12;     /* GAIN, Q12: 1x .. 48x */
+    int32_t k = ins_lpk(t->p[P_IB]), lvl = LEVEL_Q12[t->p[P_IC] & 127];
     int32_t hp = s->hp, lp1 = s->lp1, lp2 = s->lp2, sa = s->sa, sb = s->sb, dc = s->dc, w = s->w;
+    if (!amp_ready)
+        amp_build();
     for (i = 0; i < n; i++) {
         int32_t x = b[i], y, v;
-        uint32_t a;
-        if (w != tw)
-            w += w < tw ? (tw - w < SL_SLOPE ? tw - w : SL_SLOPE) : (w - tw < SL_SLOPE ? tw - w : -SL_SLOPE);
+        w += clamp(tw - w, -SL_SLOPE, SL_SLOPE);
         hp += ((x << 8) - hp) >> 6;                     /* the low cut (Q8), ~110 Hz */
-        v = x - (hp >> 8);
-        v = v < -230000 ? -230000 : v > 230000 ? 230000 : v;
-        v = (((v >> 3) * g) >> 9) + 65536;              /* GAIN (>> 3 first: 32 bits), then amp_curve inline */
-        a = v < 0 ? 0u : v > 131071 ? 131071u : (uint32_t)v;
-        y = amp_tab[a >> 8];
-        y = (y + (((amp_tab[(a >> 8) + 1u] - y) * (int32_t)(a & 255u)) >> 8)) << 4;   /* (x16 as ins_drive) */
-        v = AMP_MQ16(y - lp1, (uint32_t)k);               /* the cab: two one-pole low-passes */
+        v = clamp(x - (hp >> 8), -230000, 230000);
+        y = amp_curve(((v >> 3) * g) >> 9) << 4;        /* (>> 3 first: 32 bits; x16 as ins_drive) */
+        v = mulq16(y - lp1, (uint32_t)k);               /* the cab: two one-pole low-passes */
         y = v + lp1;
         lp1 = y + v;
-        v = AMP_MQ16(y - lp2, (uint32_t)k);
+        v = mulq16(y - lp2, (uint32_t)k);
         y = v + lp2;
         lp2 = y + v;
-        sa += AMP_MQ16(y - sa, 16260u);                   /* the scoop: (LP 2 kHz - LP 300 Hz) / 2 taken out */
-        sb += AMP_MQ16(y - sb, 2795u);
+        sa += mulq16(y - sa, 16260u);                   /* the scoop: (LP 2 kHz - LP 300 Hz) / 2 taken out */
+        sb += mulq16(y - sb, 2795u);
         y -= (sa - sb) >> 1;
         y = (((y + 8) >> 4) * lvl) >> 12;               /* LEVEL */
         dc += ((y << 8) - dc) >> 9;                     /* DC blocker, ~14 Hz */
         y -= dc >> 8;
-        b[i] = w == 32768 ? y : x + AMP_MQ16(y - x, (uint32_t)w << 1);   /* (pf_mix) */
+        b[i] = pf_mix(x, y, w);
     }
     s->hp = hp, s->lp1 = lp1, s->lp2 = lp2, s->sa = sa, s->sb = sb, s->dc = dc, s->w = w;
-}
-static __attribute__((noinline)) void ins_amp(ins_t *s, const track_t *t, int32_t *b, uint32_t n, int32_t tw)
-{
-    int32_t a = t->p[P_IA];
-    void (*volatile run)(ins_t *, int32_t *, uint32_t, int32_t, int32_t, int32_t, int32_t) = amp_loop;   /* (XIP ->
-                                                         * RAM: a direct call does not reach; through a pointer) */
-    if (!amp_ready)
-        amp_build();
-    run(s, b, n, tw, 4096 + a * a * 12, ins_lpk(t->p[P_IB]), LEVEL_Q12[t->p[P_IC] & 127]);   /* GAIN Q12 1..48x */
 }
 
 /* SOFT .. FUZZ: low cut -> DRIVE -> shape -> TONE -> LEVEL -> DC blocker; CRUSH: held sample -> bits -> LPF */
