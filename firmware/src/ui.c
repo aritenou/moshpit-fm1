@@ -1482,11 +1482,14 @@ static void midi_pc_load(track_t *t, uint32_t n)
             t->p[P_E0] = (int16_t)k;
         return;
     }
-    if (n >= preset_shown(e)) {
-        int32_t s = (int32_t)(FM6_OWN + 1u + n - preset_shown(e));
-        if (e == ENGI_FM6 && fm6_bank_slot(s) >= 0 && fm6_slot_ok(s))
-            t->p[P_E7] = (int16_t)s;
-        return;
+    {   /* MOSHPIT: FM6's bank stays at programs 8.. (F1..F8 first) with FM GROWL appended: the panel loads it */
+        uint32_t np = e == ENGI_FM6 && preset_shown(e) > 8u ? 8u : preset_shown(e);
+        if (n >= np) {
+            int32_t s = (int32_t)(FM6_OWN + 1u + n - np);
+            if (e == ENGI_FM6 && fm6_bank_slot(s) >= 0 && fm6_slot_ok(s))
+                t->p[P_E7] = (int16_t)s;
+            return;
+        }
     }
     for (k = 0; preset_orig(ENGINES[e], k) != k || n--; k++)   /* the n-th shown preset */
         ;
