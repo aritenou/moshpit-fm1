@@ -654,9 +654,6 @@ typedef struct {
     uint32_t ph;                        /* the sweep's phase */
     int32_t hp, lp1, lp2, dc, hold;     /* low cut (Q8), the two low-passes, DC blocker (Q8), CRUSH's held sample */
     int32_t sa, sb;                     /* AMP: the mid scoop's two one-poles (Q4, as lp1 lp2) */
-    int32_t duck;                       /* AMP: KICK DUCK, the gain taken off now, Q15 (0 .. AMP_DUCK) */
-    uint32_t kseen;                     /* .. drum_kicks as last seen (eng_drum.c) */
-    uint8_t kinit;                      /* .. kseen taken (a fresh INSERT does not duck at its first block) */
     int32_t px[PH_ST], py[PH_ST], fb;   /* PHASR: each stage's last input and output, the fed back */
     int16_t line[IL_LEN];               /* FLANG / CHOR, at a quarter (headroom) */
 } ins_t;
@@ -726,6 +723,10 @@ static inline uint32_t ins_bits_sh(int32_t a) { return 15u - (uint32_t)(clamp(a,
  * block: no click), then gives it back with a ~60 ms time constant, so riffs leave room for the kick (the "tight"
  * modern metal mix). Block rate; idle (no kick for a while) it costs nothing */
 #define AMP_DUCK 12124                  /* Q15: 1 - 10^(-4/20) */
+/* its state in PHASR's fields, which AMP does not use (ins_t keeps its size: the pool's layout as before) */
+#define AMP_DUCK_NOW(s) ((s)->px[0])    /* the gain taken off now, Q15 (0 .. AMP_DUCK) */
+#define AMP_KSEEN(s) ((s)->px[1])       /* drum_kicks as last seen (eng_drum.c) */
+#define AMP_KINIT(s) ((s)->px[2])       /* kseen taken (a fresh INSERT does not duck at its first block) */
 #define AMP_DUCK_REL 25u                /* per sample, Q16 of the gain taken: 65536 / 2646 (60 ms) */
 static __attribute__((noinline)) void ins_amp(ins_t *s, const track_t *t, int32_t *b, uint32_t n, int32_t tw)
 {
@@ -733,15 +734,15 @@ static __attribute__((noinline)) void ins_amp(ins_t *s, const track_t *t, int32_
     int32_t a = t->p[P_IA], g = 4096 + a * a * 12;     /* GAIN, Q12: 1x .. 48x */
     int32_t k = ins_lpk(t->p[P_IB]), lvl = LEVEL_Q12[t->p[P_IC] & 127];
     int32_t hp = s->hp, lp1 = s->lp1, lp2 = s->lp2, sa = s->sa, sb = s->sb, dc = s->dc, w = s->w;
-    int32_t d0 = s->duck, d1, dstep;
+    int32_t d0 = AMP_DUCK_NOW(s), d1, dstep;
     if (!amp_ready)
         amp_build();
-    if (!s->kinit) {
-        s->kinit = 1;
-        s->kseen = kicks;
+    if (!AMP_KINIT(s)) {
+        AMP_KINIT(s) = 1;
+        AMP_KSEEN(s) = (int32_t)kicks;
     }
-    if (kicks != s->kseen) {                            /* a kick: down to AMP_DUCK over this block */
-        s->kseen = kicks;
+    if ((int32_t)kicks != AMP_KSEEN(s)) {               /* a kick: down to AMP_DUCK over this block */
+        AMP_KSEEN(s) = (int32_t)kicks;
         d1 = AMP_DUCK;
     } else
         d1 = d0 - (int32_t)(((uint32_t)d0 * (AMP_DUCK_REL * n)) >> 16) - (d0 > 0);
@@ -773,7 +774,7 @@ static __attribute__((noinline)) void ins_amp(ins_t *s, const track_t *t, int32_
         y -= dc >> 8;
         b[i] = pf_mix(x, y, w);
     }
-    s->duck = d1;
+    AMP_DUCK_NOW(s) = d1;
     s->hp = hp, s->lp1 = lp1, s->lp2 = lp2, s->sa = sa, s->sb = sb, s->dc = dc, s->w = w;
 }
 
