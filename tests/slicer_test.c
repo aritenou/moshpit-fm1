@@ -82,6 +82,8 @@ static int test_clicks(void)
         {"GATE pattern 1, 1/16, 120 BPM, 100 %", SL_GATE, 1, 1, 127, 120, 0, 4},
         {"GATE pattern 12, 1/32, 240 BPM, 100 %", SL_GATE, 12, 2, 127, 240, 0, 3},
         {"GATE pattern 2, 32T, 240 BPM, swing 50 %", SL_GATE, 2, 5, 127, 240, 50, 3},
+        {"GATE pattern 12, 1/32, 300 BPM, 100 % (MOSHPIT)", SL_GATE, 12, 2, 127, 300, 0, 3},
+        {"GATE pattern 2, 32T, 300 BPM, swing 50 % (MOSHPIT)", SL_GATE, 2, 5, 127, 300, 50, 3},
         {"GATE pattern 5, 8T, 90 BPM, 60 %", SL_GATE, 5, 3, 76, 90, 10, 4},
         {"STUT pattern 7, 1/16, 120 BPM, 100 %", SL_STUT, 7, 1, 127, 120, 0, 4},
         {"STUT pattern 3, 32T, 200 BPM, 70 %, swing 30 %", SL_STUT, 3, 5, 90, 200, 30, 3},

@@ -61,7 +61,7 @@ static __attribute__((noinline)) void midi_clock_pulse(uint32_t ms)
         midi_clock.tempo_ms = ms;
         midi_clock.tempo_n = 0;
         /* Six clocks are a quarter of a beat. Reject gaps and corrupt bursts. */
-        if (dt >= 62u && dt <= 375u) {
+        if (dt >= 50u && dt <= 375u) {           /* (MOSHPIT: 50 ms, 300 BPM; was 62, 240) */
             uint32_t old_beat = beat_samples(), new_beat = (uint32_t)FS * dt / 250u;
             if (song.playing && new_beat != old_beat) {
                 uint32_t i;
@@ -90,7 +90,7 @@ static __attribute__((noinline)) void midi_clock_pulse(uint32_t ms)
                 beat_pos = midi_clock_scale_phase(beat_pos, new_beat, old_beat, &midi_beat_grid);
             }
             midi_beat_samples = new_beat;
-            song.g[G_BPM] = (int16_t)clamp((int32_t)((15000u + dt / 2u) / dt), 40, 240);
+            song.g[G_BPM] = (int16_t)clamp((int32_t)((15000u + dt / 2u) / dt), GP[G_BPM].min, GP[G_BPM].max);
         }
     }
     if (song.playing) {

@@ -39,7 +39,7 @@ static int lfo(void)
 {
     static const uint8_t VALS[] = {1, 3, 5, 6, 7, 8, 9, 10};   /* 4BAR 1/1 1/4 1/8 8T 1/16 16T 1/32 */
     static const double BEATS[11] = {0, 16, 8, 4, 2, 1, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125};
-    static const int16_t BPM[] = {40, 97, 120, 173, 240};
+    static const int16_t BPM[] = {40, 97, 120, 173, 240, 300};   /* (MOSHPIT: 300) */
     int bad = 0, ok = 1;
     uint32_t i, j, b;
     track_t *t;
@@ -72,7 +72,7 @@ static int lfo(void)
             if (fabs(got - want) > worst) worst = fabs(got - want);
         }
     printf("ui:   SYNC: worst phase error against div_samples over 8 cycles %.2g cycles\n", worst);
-    bad += check("SYNC 4BAR..1/32 at 40, 97, 120, 173, 240 BPM: one cycle per note value (RATE ignored)", ok);
+    bad += check("SYNC 4BAR..1/32 at 40, 97, 120, 173, 240, 300 BPM: one cycle per note value (RATE ignored)", ok);
     song.g[G_BPM] = 120;
     t->p[P_LSYNC] = 5;                               /* 1/4 */
     t->lfo_ph = 0;
