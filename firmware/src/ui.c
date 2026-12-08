@@ -1382,6 +1382,13 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         const preset_t *pr = &e->presets[pi];
         for (i = 0; i < 4u; i++)
             t->p[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
+        if (pr->ins[0]) {                             /* MOSHPIT: the preset's INSERT (AMP), MIX full */
+            t->p[P_ITYPE] = (int16_t)(pr->ins[0] - 1);
+            t->p[P_IA] = pr->ins[1];
+            t->p[P_IB] = pr->ins[2];
+            t->p[P_IC] = pr->ins[3];
+            t->p[P_IMIX] = 127;
+        }
     }
     fm6_track_loaded(t);                              /* FM6: the preset's patch (its SLOT) */
     load_end(t);

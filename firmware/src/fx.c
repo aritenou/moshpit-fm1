@@ -642,6 +642,7 @@ enum { IT_OFF, IT_SOFT, IT_HARD, IT_FOLD, IT_FUZZ, IT_CRUSH, IT_PHASER, IT_FLANG
  * cascaded clip stages, the second biased (asymmetric: the even harmonics of a tube stage), the cab's two one-pole
  * low-passes and a fixed mid scoop (a band ~300 Hz .. 2 kHz taken down by half), a DC blocker. The swept types are
  * PHASR .. CHOR only (IT_SWEPT) */
+_Static_assert(INS_AMP == IT_AMP, "felucca_engine.h INS_AMP is fx.c IT_AMP");
 #define IT_SWEPT(t) ((uint32_t)(t) >= IT_PHASER && (uint32_t)(t) <= IT_CHORUS)
 #define IL_LEN 256u                     /* FLANG / CHOR: the line, samples (a power of 2: masked) */
 static const uint8_t INS_HOLD[16] = {64, 48, 40, 32, 24, 20, 16, 12, 10, 8, 6, 5, 4, 3, 2, 1};   /* CRUSH RATE */

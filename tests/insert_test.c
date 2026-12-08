@@ -570,9 +570,31 @@ static void test_amp_table(void)
     ck("AMP: the one-table curve within 4 LSB of the two stages (the same sound, a third of the work)", worst <= 4);
 }
 
+/* MOSHPIT: the riff bank (ANALOG CHUG .. TREMOLO, TRIO GROWL BASS) loads with AMP on its INSERT at full MIX, its
+ * GAIN TONE LEVEL as the preset has them; a preset without one leaves the INSERT OFF */
+static void test_preset_amp(void)
+{
+    uint32_t e, pi, with = 0, ok = 1;
+    for (e = 0; e < NENGINES; e++)
+        for (pi = 0; ENGINES[e] && pi < ENGINES[e]->npresets; pi++) {
+            const preset_t *p = &ENGINES[e]->presets[pi];
+            fresh(e, pi);
+            if (p->ins[0]) {
+                with++;
+                ok &= trk[0].p[P_ITYPE] == IT_AMP && trk[0].p[P_IA] == p->ins[1] && trk[0].p[P_IB] == p->ins[2] &&
+                      trk[0].p[P_IC] == p->ins[3] && trk[0].p[P_IMIX] == 127;
+            } else
+                ok &= trk[0].p[P_ITYPE] == IT_OFF;
+        }
+    printf("insert:   %u presets with AMP on their INSERT\n", (unsigned)with);
+    ck("presets: the riff bank loads AMP (its GAIN TONE LEVEL, MIX full); the others leave the INSERT OFF",
+       ok && with >= 6u);
+}
+
 int main(int argc, char **argv)
 {
     test_amp_table();
+    test_preset_amp();
     test_identity();
     test_types();
     test_glide();
