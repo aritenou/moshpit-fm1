@@ -654,6 +654,9 @@ typedef struct {
     uint32_t ph;                        /* the sweep's phase */
     int32_t hp, lp1, lp2, dc, hold;     /* low cut (Q8), the two low-passes, DC blocker (Q8), CRUSH's held sample */
     int32_t sa, sb;                     /* AMP: the mid scoop's two one-poles (Q4, as lp1 lp2) */
+    int32_t duck;                       /* AMP: KICK DUCK, the gain taken off now, Q15 (0 .. AMP_DUCK) */
+    uint32_t kseen;                     /* .. drum_kicks as last seen (eng_drum.c) */
+    uint8_t kinit;                      /* .. kseen taken (a fresh INSERT does not duck at its first block) */
     int32_t px[PH_ST], py[PH_ST], fb;   /* PHASR: each stage's last input and output, the fed back */
     int16_t line[IL_LEN];               /* FLANG / CHOR, at a quarter (headroom) */
 } ins_t;
@@ -719,14 +722,31 @@ static inline uint32_t ins_bits_sh(int32_t a) { return 15u - (uint32_t)(clamp(a,
 
 /* MOSHPIT: AMP's own loop (no per-sample type tests): low cut ~110 Hz -> GAIN -> the two stages (one table) -> the
  * cab's two one-poles (TONE) -> the mid scoop -> LEVEL -> DC blocker. The same steps and numbers as ins_drive had */
+/* KICK DUCK (MOSHPIT): each kick of a DRUM track takes AMP_DUCK (-4 dB) off AMP's wet sound, at once (over the
+ * block: no click), then gives it back with a ~60 ms time constant, so riffs leave room for the kick (the "tight"
+ * modern metal mix). Block rate; idle (no kick for a while) it costs nothing */
+#define AMP_DUCK 12124                  /* Q15: 1 - 10^(-4/20) */
+#define AMP_DUCK_REL 25u                /* per sample, Q16 of the gain taken: 65536 / 2646 (60 ms) */
 static __attribute__((noinline)) void ins_amp(ins_t *s, const track_t *t, int32_t *b, uint32_t n, int32_t tw)
 {
-    uint32_t i;
+    uint32_t i, kicks = drum_kicks;
     int32_t a = t->p[P_IA], g = 4096 + a * a * 12;     /* GAIN, Q12: 1x .. 48x */
     int32_t k = ins_lpk(t->p[P_IB]), lvl = LEVEL_Q12[t->p[P_IC] & 127];
     int32_t hp = s->hp, lp1 = s->lp1, lp2 = s->lp2, sa = s->sa, sb = s->sb, dc = s->dc, w = s->w;
+    int32_t d0 = s->duck, d1, dstep;
     if (!amp_ready)
         amp_build();
+    if (!s->kinit) {
+        s->kinit = 1;
+        s->kseen = kicks;
+    }
+    if (kicks != s->kseen) {                            /* a kick: down to AMP_DUCK over this block */
+        s->kseen = kicks;
+        d1 = AMP_DUCK;
+    } else
+        d1 = d0 - (int32_t)(((uint32_t)d0 * (AMP_DUCK_REL * n)) >> 16) - (d0 > 0);
+    d1 = d1 < 0 ? 0 : d1;
+    dstep = n ? (d1 - d0) / (int32_t)n : 0;
     for (i = 0; i < n; i++) {
         int32_t x = b[i], y, v;
         w += clamp(tw - w, -SL_SLOPE, SL_SLOPE);
@@ -745,8 +765,13 @@ static __attribute__((noinline)) void ins_amp(ins_t *s, const track_t *t, int32_
         y = (((y + 8) >> 4) * lvl) >> 12;               /* LEVEL */
         dc += ((y << 8) - dc) >> 9;                     /* DC blocker, ~14 Hz */
         y -= dc >> 8;
+        if (d0 | d1) {                                  /* KICK DUCK */
+            d0 += dstep;
+            y = mulq16(y, (uint32_t)(32768 - d0) << 1);
+        }
         b[i] = pf_mix(x, y, w);
     }
+    s->duck = d1;
     s->hp = hp, s->lp1 = lp1, s->lp2 = lp2, s->sa = sa, s->sb = sb, s->dc = dc, s->w = w;
 }
 

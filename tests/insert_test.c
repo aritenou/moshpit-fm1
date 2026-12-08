@@ -570,6 +570,50 @@ static void test_amp_table(void)
     ck("AMP: the one-table curve within 4 LSB of the two stages (the same sound, a third of the work)", worst <= 4);
 }
 
+/* MOSHPIT KICK DUCK: a kick (drum_kicks) takes about 4 dB off AMP's sound at once, back within ~0.3 s; no kick, no
+ * change; another TYPE never ducks */
+static double rms_at(const int32_t *b, uint32_t from, uint32_t len)
+{
+    double e = 0;
+    uint32_t i;
+    for (i = from; i < from + len; i++)
+        e += (double)b[i] * b[i];
+    return sqrt(e / len);
+}
+static void test_kick_duck(void)
+{
+    track_t *t = &trk[0];
+    uint32_t i, k0 = FS / CTL / 2u, win = 441u;          /* the kick half a second in; 10 ms windows */
+    double pre, dip, after, soft_pre, soft_dip;
+    make_sig(3);
+    fresh(0, 0);
+    set_ins(t, IT_AMP, 100, 88, 88, 127);
+    memcpy(sig_a, sig_in, sizeof sig_in);
+    for (i = 0; i < NS / CTL; i++) {
+        if (i == k0)
+            drum_kicks++;
+        track_insert(t, sig_a + i * CTL, CTL);
+    }
+    pre = rms_at(sig_a, k0 * CTL - win, win);
+    dip = rms_at(sig_a, k0 * CTL + CTL, win);
+    after = rms_at(sig_a, k0 * CTL + FS / 3u, win);
+    printf("insert:   KICK DUCK: %.1f dB just after the kick, %.1f dB 0.33 s later\n", 20 * log10(dip / pre),
+           20 * log10(after / pre));
+    fresh(0, 0);
+    set_ins(t, IT_SOFT, 100, 88, 88, 127);
+    memcpy(sig_b, sig_in, sizeof sig_in);
+    for (i = 0; i < NS / CTL; i++) {
+        if (i == k0)
+            drum_kicks++;
+        track_insert(t, sig_b + i * CTL, CTL);
+    }
+    soft_pre = rms_at(sig_b, k0 * CTL - win, win);
+    soft_dip = rms_at(sig_b, k0 * CTL + CTL, win);
+    ck("KICK DUCK: AMP dips 3..5 dB on a kick, back within 1 dB after 0.33 s; SOFT does not duck",
+       20 * log10(dip / pre) < -3.0 && 20 * log10(dip / pre) > -5.0 && fabs(20 * log10(after / pre)) < 1.0 &&
+       fabs(20 * log10(soft_dip / soft_pre)) < 0.5);
+}
+
 /* MOSHPIT: the riff bank (ANALOG CHUG .. TREMOLO, TRIO GROWL BASS) loads with AMP on its INSERT at full MIX, its
  * GAIN TONE LEVEL as the preset has them; a preset without one leaves the INSERT OFF */
 static void test_preset_amp(void)
@@ -680,6 +724,7 @@ int main(int argc, char **argv)
 {
     test_amp_table();
     test_preset_amp();
+    test_kick_duck();
     test_identity();
     test_types();
     test_glide();
