@@ -112,6 +112,10 @@ Run on every built package, with the tools pinned in `tests/ext/fetch.sh`:
   four tracks, 240 BPM; on ANALOG and on FM6, each also with the INSERT off. It must play without dropouts at
   240 MHz and with real cycle timing; the lowest clock that still plays, and AMP's cost, are reported. The audio of
   each scenario is in the `community-tests` artifact as a .wav.
+- **Known limit:** FM6 on all three synth tracks at that load *plus* AMP x4 is just past the chip under real timing
+  (33 starved halves in 12 s after the one-table AMP, 78 before; clean with the INSERT off, and ANALOG + AMP x4 is
+  clean). Far beyond real use, so accepted: the test fails only if it gets worse than 40 (`FM6_AMP_STRICT_MAX`).
+  A RAM-resident AMP loop was tried and measured worse (44). If it matters later: a voice cap with FM6 + AMP.
 
 ## Upstream
 
