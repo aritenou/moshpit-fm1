@@ -248,6 +248,7 @@ static void layer_opened(uint32_t l)
     lys.cook = 0;
     if (l == LAYER_SEQ || l == LAYER_REC) {             /* the track as it is now (OCT-) */
         memcpy(tl_open.step, TSEL->step, sizeof tl_open.step);
+        tl_beat_k = 0;                                  /* MOSHPIT: BEAT starts at BASIC each time the layer opens */
         motion_snapshot_track(TSEL, &tl_open.mo);
     }
     for (k = 0; k < 4u; k++)

@@ -15,6 +15,22 @@
 enum { TL_CLEAR, TL_REV, TL_LEFT, TL_RIGHT, TL_RANDOM, TL_COOK, TL_BEAT, TL_EUCLID, TL_LCLR, TL_LREV, TL_LFILL, TL_LRND,
        TL_DOUBLE, TL_HALF, TL_N };
 
+/* MOSHPIT: BEAT's library. Each press of BEAT (while SEQ TOOLS is open) writes the next one; the layer opening starts
+ * at BASIC again. 16 steps a bar of 16ths, repeated over LEN; a mask bit k = step k (of each 16). Lanes as DRUM's
+ * (drum_voice.c DV_*): METAL KIT has its floor tom on TOM and its crash on BELL */
+typedef struct { const char *name; uint16_t kick, snare, hatc, hato, tom, crash, acc; } tl_beat_t;
+static const tl_beat_t TL_BEATS[] = {
+    {"BASIC BEAT", 0x1111, 0x1010, 0x5555, 0, 0, 0, 0},                 /* four on the floor, backbeat, 8th hats */
+    {"BLAST BEAT", 0x5555, 0xAAAA, 0x5555, 0, 0, 0x0001, 0x1111},         /* traditional: kick and snare alternate */
+    {"HAMMER BLAST", 0x5555, 0x5555, 0x5555, 0, 0, 0x0001, 0x1111},       /* kick, snare, hat together on 8ths */
+    {"SKANK BEAT", 0x1111, 0x4444, 0x5555, 0, 0, 0x0001, 0},              /* kick on the beat, snare on the and */
+    {"D-BEAT", 0x0141, 0x1010, 0x5555, 0, 0, 0x0001, 0x1010},             /* K . S K K . S . (8ths) */
+    {"GALLOP", 0xDDDD, 0x1010, 0x1111, 0, 0, 0x0001, 0x1010},             /* an 8th and two 16ths, every beat */
+    {"DOUBLE BASS", 0xFFFF, 0x1010, 0x1111, 0, 0, 0x0001, 0x1111},        /* 16ths on the kick */
+    {"BREAKDOWN", 0x0CCD, 0x0100, 0, 0x1111, 0x8000, 0x0101, 0x0101},     /* half time: chugs, snare on 3, floor tom */
+};
+static uint8_t tl_beat_k;                                /* the next BEAT (from 0 when the layer opens) */
+
 /* the track as the layer opened (OCT-): in the pool (RAM's .bss is tight), taken by layer_opened */
 static struct { step_t step[NSTEP]; motion_store_t mo; } tl_open __attribute__((section(".pool")));
 
@@ -600,15 +616,24 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
         fmt_int(b + str_len(b), (int32_t)(p == TL_DOUBLE ? tl_double(t, len) : tl_half(t, len)));
         str_cpy(b + str_len(b), " STEPS", sizeof b - str_len(b));
         return b;                                       /* (nothing emptied inside the new LEN: no unlock) */
-    case TL_BEAT:                                       /* four on the floor, the backbeat, 8th hats */
+    case TL_BEAT: {                                     /* MOSHPIT: the next of TL_BEATS (BASIC first) */
+        const tl_beat_t *bt = &TL_BEATS[tl_beat_k % NELEM(TL_BEATS)];
+        static const uint8_t LANE[6] = {DV_KICK, DV_SNARE, DV_HATC, DV_HATO, DV_TOM, DV_BELL};
+        tl_beat_k = (uint8_t)((tl_beat_k + 1u) % NELEM(TL_BEATS));
         for (i = 0; i < len; i++) {
+            const uint16_t m[6] = {bt->kick, bt->snare, bt->hatc, bt->hato, bt->tom, bt->crash};
+            uint32_t k, bit = 1u << (i % 16u);
             step_clear(&t->step[i]);
-            if (i % 4u == 0u) grid_hit(t, i, DV_KICK, 1);
-            if (i % 8u == 4u) grid_hit(t, i, DV_SNARE, 1);
-            if (i % 2u == 0u) grid_hit(t, i, DV_HATC, 1);
+            for (k = 0; k < 6u; k++)
+                if (m[k] & bit) {
+                    grid_hit(t, i, LANE[k], 1);
+                    if (bt->acc & bit && k < 2u)        /* accents: the kick and snare on the marked steps */
+                        grid_acc(t, i, LANE[k], 1);
+                }
         }
-        msg = "BASIC BEAT";
+        msg = bt->name;
         break;
+    }
     default:                                            /* the lane's */
         str_cpy(b, drum_lane_name(t, l), sizeof b);
         if (p == TL_LCLR) {

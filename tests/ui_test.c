@@ -6864,6 +6864,46 @@ static void tl_drum(void)
     TSEL->p[P_SLEN] = 16;
 }
 
+/* MOSHPIT: BEAT's library: each press the next (BASIC, BLAST, HAMMER, SKANK, D-BEAT, GALLOP, DOUBLE BASS, BREAKDOWN,
+ * then BASIC again); the layer opened again starts at BASIC; one undo each */
+static int test_metal_beats(void)
+{
+    static const char *const NAME[] = {"BASIC BEAT", "BLAST BEAT", "HAMMER BLAST", "SKANK BEAT", "D-BEAT", "GALLOP",
+                                       "DOUBLE BASS", "BREAKDOWN", "BASIC BEAT"};
+    uint32_t k, ok = 1;
+    int bad = 0;
+    ui_power_on();
+    tl_drum();
+    go_page(GR_ROLL); frame();
+    btn_down(B_SEQ); frame();
+    for (k = 0; k < NELEM(NAME); k++) {
+        tl_key(6);                                      /* E4: BEAT */
+        ok &= msg_is(NAME[k]);
+        if (k == 1u)
+            ok &= tl_lanes_of(TSEL, DV_KICK) == 0x5555u && tl_lanes_of(TSEL, DV_SNARE) == 0xAAAAu &&
+                  tl_lanes_of(TSEL, DV_BELL) == 0x0001u && ((step_accents(&TSEL->step[4]) >> DV_KICK) & 1u);
+        if (k == 5u)
+            ok &= tl_lanes_of(TSEL, DV_KICK) == 0xDDDDu && tl_lanes_of(TSEL, DV_SNARE) == 0x1010u;
+        if (k == 6u)
+            ok &= tl_lanes_of(TSEL, DV_KICK) == 0xFFFFu;
+        if (k == 7u)
+            ok &= tl_lanes_of(TSEL, DV_KICK) == 0x0CCDu && tl_lanes_of(TSEL, DV_SNARE) == 0x0100u &&
+                  tl_lanes_of(TSEL, DV_TOM) == 0x8000u && tl_lanes_of(TSEL, DV_HATO) == 0x1111u;
+    }
+    bad += check("  E4 BEAT pressed again: BLAST, HAMMER, SKANK, D-BEAT, GALLOP, DOUBLE BASS, BREAKDOWN, round to BASIC", ok);
+    btn_up(B_SEQ); frame();
+    btn_down(B_SEQ); frame();
+    tl_key(6);
+    ok = msg_is("BASIC BEAT") && tl_lanes_of(TSEL, DV_KICK) == 0x1111u;
+    tl_key(6);
+    ok &= msg_is("BLAST BEAT");
+    btn_up(B_SEQ); frame();
+    hold(B_SAVE);                                       /* one undo: the BASIC of the press before */
+    ok &= tl_lanes_of(TSEL, DV_KICK) == 0x1111u && tl_lanes_of(TSEL, DV_SNARE) == 0x1010u;
+    bad += check("  the layer opened again: BEAT starts at BASIC; SAVE held takes back one BEAT", ok);
+    return bad;
+}
+
 static int test_seq_tools(void)
 {
     int bad = 0, ok, okc;
@@ -10078,6 +10118,7 @@ int main(void)
     bad += test_layer_lock();
     bad += test_rec_layer();
     bad += test_seq_tools();
+    bad += test_metal_beats();
     bad += test_edit_quick_actions();
     bad += test_menu_prefs();
     bad += test_style();
