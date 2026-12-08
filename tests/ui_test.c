@@ -3302,9 +3302,9 @@ static int test_layer(void)
     key_up(white(12)); key_down(white(14)); frame();
     ok &= perf_held == PF_BIT(PF_KILL) && (kb_layer >> white(14)) & 1u && !gates();   /* (MOSHPIT: F5 KILL) */
     key_up(white(14)); key_down(white(15)); frame();
-    ok &= !perf_held && (kb_layer >> white(15)) & 1u && !gates();
+    ok &= perf_held == PF_BIT(PF_DIVE) && (kb_layer >> white(15)) & 1u && !gates();
     key_up(white(15)); btn_up(B_FX); frame();
-    bad += check("FX + G4 / A4: OCT UP / OCT DN held, silent, no MIDI; KNOB 4 turns; B4 FLANGER, D5 REV THROW, F5 KILL, G5 nothing; FX let go: K4 0",
+    bad += check("FX + G4 / A4: OCT UP / OCT DN held, silent, no MIDI; KNOB 4 turns; B4 FLANGER, D5 REV THROW, F5 KILL, G5 DIVE; FX let go: K4 0",
                  ok && !perf_held && !ui.layer && !perf_k[3] && mo_w == mo);
     /* REVERB > TYPE (FX family, global): ROOM / SPRING / HALL on KNOB 1 (HALL at power-on since 1.2), kept by a
      * project */
@@ -3428,10 +3428,8 @@ static int test_layer(void)
         a = leds_at(0); b2 = leds_at(250);
         k = white(1);
         ok = ((a >> k) & 1u) && ((b2 >> k) & 1u);                    /* held: lit */
-        for (i = 0; i < 15u; i++)                                     /* the other effects (F3 .. F5): breathe */
-            ok &= i == 1u || ((a ^ b2) >> white(i)) & 1u;
-        for (i = 15; i < 16u; i++)                                    /* G5: no effect, dark (MOSHPIT: F5 KILL) */
-            ok &= !((a | b2) >> white(i) & 1u);
+        for (i = 0; i < 16u; i++)                                     /* the other effects (F3 .. G5): breathe */
+            ok &= i == 1u || ((a ^ b2) >> white(i)) & 1u;             /* (MOSHPIT: F5 KILL, G5 DIVE) */
         ok &= ((a ^ b2) >> key_at(1, 0)) & 1u && !((a | b2) >> key_at(1, 4) & 1u);   /* a mute breathes, a spare black dark */
         song.g[G_BPM] = 72;
         a = leds_at(0); b2 = leds_at(250);
@@ -3440,7 +3438,7 @@ static int test_layer(void)
         song.g[G_BPM] = 120;
     }
     key_up(white(1)); btn_up(B_FX); frame();
-    bad += check("map LEDs: held lit, the 15 effects breathe (1.5.1: D5 E5 the throws; F5 KILL), G5 and a too-long REPEAT dark", ok);
+    bad += check("map LEDs: held lit, the 16 effects breathe (1.5.1: D5 E5 the throws; F5 KILL, G5 DIVE), a too-long REPEAT dark", ok);
     usb.config = 0;
     return bad;
 }
@@ -7606,14 +7604,17 @@ static int test_fx_map(void)
     ok &= perf_map[10] == PF_ETHR && perf_held == PF_BIT(PF_ETHR) && msg_is("B4 ECHO THROW");
     turn(EN_PRESET, 1); keyboard_block();               /* MOSHPIT: KILL */
     ok &= perf_map[10] == PF_KILL && perf_held == PF_BIT(PF_KILL) && msg_is("B4 KILL");
+    turn(EN_PRESET, 1); keyboard_block();
+    ok &= perf_map[10] == PF_DIVE && perf_held == PF_BIT(PF_DIVE) && msg_is("B4 DIVE");
     turn(EN_PRESET, 1); keyboard_block();               /* past the last: NONE */
     ok &= perf_map[10] == PF_N && !perf_held && msg_is("B4 NONE") && (kb_layer >> b4) & 1u;
     turn(EN_PRESET, 1); keyboard_block();               /* round: the first */
     ok &= perf_map[10] == PF_R8 && perf_held == PF_BIT(PF_R8);
-    turn(EN_PRESET, -1); turn(EN_PRESET, -1); turn(EN_PRESET, -1); turn(EN_PRESET, -1); turn(EN_PRESET, -1); keyboard_block();
+    turn(EN_PRESET, -1); turn(EN_PRESET, -1); turn(EN_PRESET, -1); turn(EN_PRESET, -1); turn(EN_PRESET, -1);
+    turn(EN_PRESET, -1); keyboard_block();
     ok &= perf_map[10] == PF_PHS && perf_held == PF_BIT(PF_PHS) && lys.rp_dirty;
     ok &= (TSEL->preset | (uint32_t)TSEL->eng_req << 8) == snd && !gates();
-    bad += check("  FX + B4 held + PRESETS: PHASER, REV THROW, ECHO THROW, KILL, NONE, round to REPEAT 1/8 and back, each held at once; no sound load", ok);
+    bad += check("  FX + B4 held + PRESETS: PHASER, REV THROW, ECHO THROW, KILL, DIVE, NONE, round to REPEAT 1/8 and back, each held at once; no sound load", ok);
     btn_down(B_EDIT); frame(); btn_up(B_EDIT); frame(); keyboard_block();
     ok = perf_map[10] == PF_FLG && perf_held == PF_BIT(PF_FLG) && msg_is("B4 FLANGER (DEF)") && ui.layer == LAYER_FX;
     bad += check("  EDIT with the key held: its default (FLANGER) back, the layer open", ok);
@@ -7666,8 +7667,8 @@ static int test_fx_map(void)
     bad += check("  locked (FX double tap): G3 held + PRESETS: REPEAT 1/32; EDIT: 1/16, the lock stays; no key: EDIT closes it", ok);
     {   /* the cells name what the keys hold: G3 "1/8" now, B4 FLNG */
         ok = str_eq(PF_CELL[perf_map[1]], "1/8") && str_eq(PF_CELL[perf_map[10]], "FLNG") && str_eq(PF_CELL[perf_map[12]], "VERB") &&
-             str_eq(PF_CELL[perf_map[13]], "ECHO") && str_eq(PF_CELL[perf_map[14]], "KILL") && perf_map[15] == PF_N;
-        bad += check("  the map's cells: G3 1/8 (remapped), B4 FLNG, D5 VERB, E5 ECHO (1.5.1's throws), F5 KILL, G5 empty", ok);
+             str_eq(PF_CELL[perf_map[13]], "ECHO") && str_eq(PF_CELL[perf_map[14]], "KILL") && str_eq(PF_CELL[perf_map[15]], "DIVE");
+        bad += check("  the map's cells: G3 1/8 (remapped), B4 FLNG, D5 VERB, E5 ECHO (1.5.1's throws), F5 KILL, G5 DIVE", ok);
     }
     memset(fx_keys, 0, 10);
     frame();

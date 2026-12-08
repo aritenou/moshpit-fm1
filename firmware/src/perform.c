@@ -48,6 +48,8 @@
 enum { PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_OUP, PF_ODN, PF_FLG, PF_PHS,
        PF_RTHR, PF_ETHR,                      /* 1.5.1: REV THROW, ECHO THROW */
        PF_KILL,                               /* MOSHPIT: KILL, every track muted while held (the band stops dead) */
+       PF_DIVE,                               /* MOSHPIT: DIVE, a whammy dive: the synth tracks bend down 2 octaves
+                                               * over a beat while held, back up in 0.15 s when let go */
        PF_M1, PF_N = PF_M1 + NTRK };
 #define PF_NFX PF_M1                          /* the effects a white key can hold */
 #define PF_KEYS 16u                           /* the white keys F3 .. G5 */
@@ -77,13 +79,15 @@ enum { BM_NONE, BM_LOOP, BM_TAPE, BM_FRZ, BM_HARM };
 #define PH_FB 13107                           /* .. the feedback, Q15: 0.4 */
 #define THR_SLOPE 64                          /* REV / ECHO THROW: the sends' glide a sample, Q15 (11.6 ms end to end) */
 #define THR_FB 22938                          /* ECHO THROW: the delay's feedback while held at least this, Q15 (0.7) */
+#define DIVE_Q8 (24 * 256)                    /* MOSHPIT DIVE: its depth, Q8 semitones (2 octaves) */
+#define DIVE_UP 6615u                         /* .. back up over this many samples (0.15 s) */
 
 /* the white keys' effects by default (1.1.5's ten, then FLANGER and PHASER, 1.5.1's REV THROW and ECHO THROW on D5
  * and E5; PF_N: none) */
 static const uint8_t PF_DEF[PF_KEYS] = {PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_OUP, PF_ODN,
-                                        PF_FLG, PF_PHS, PF_RTHR, PF_ETHR, PF_KILL, PF_N};   /* MOSHPIT: KILL on F5 */
+                                        PF_FLG, PF_PHS, PF_RTHR, PF_ETHR, PF_KILL, PF_DIVE};   /* MOSHPIT: F5 KILL, G5 DIVE */
 static volatile uint8_t perf_map[PF_KEYS] = {PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_OUP,
-                                             PF_ODN, PF_FLG, PF_PHS, PF_RTHR, PF_ETHR, PF_KILL, PF_N};
+                                             PF_ODN, PF_FLG, PF_PHS, PF_RTHR, PF_ETHR, PF_KILL, PF_DIVE};
                                       /* main: white key p's effect (PF_N none), from the settings (ui_layer.c) */
 static volatile uint8_t perf_remap;   /* main: perf_map changed (seq.c: a key held takes its new effect) */
 
@@ -306,6 +310,12 @@ static __attribute__((noinline)) int perf_begin(uint32_t n)
     int32_t m;
     if (held & PF_BIT(PF_KILL))                     /* MOSHPIT: KILL is the four mutes at once (their 2.9 ms ramps) */
         held |= PF_MUTE;
+    if ((held & PF_BIT(PF_DIVE)) || perf_dive_q8) { /* MOSHPIT: DIVE: down 24 semitones a beat, up in 0.15 s */
+        int32_t dn = (int32_t)(DIVE_Q8 * n / (beat_samples() ? beat_samples() : 1u)) + 1;
+        int32_t up = (int32_t)(DIVE_Q8 * n / DIVE_UP) + 1;
+        perf_dive_q8 = held & PF_BIT(PF_DIVE) ? (perf_dive_q8 - dn < -DIVE_Q8 ? -DIVE_Q8 : perf_dive_q8 - dn)
+                                              : (perf_dive_q8 + up > 0 ? 0 : perf_dive_q8 + up);
+    }
     if (!held && !pf.busy && !(perf_k[0] | perf_k[1] | perf_k[2])) {   /* idle: the clock only */
         pf.ph += n;
         pf.sync = 0;
