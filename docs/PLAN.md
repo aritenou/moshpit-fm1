@@ -54,7 +54,7 @@ marked `MOSHPIT` in the source, and covered by the existing tests.
 ### Phase 2 — the riff machine
 - [x] **Riff preset bank**: ANALOG CHUG, METAL LEAD, DJENT, DOOM, TREMOLO and TRIO GROWL BASS, each with AMP on its
   INSERT (`preset_t.ins`, appended). Felucca-Engines is vendored in `firmware/engines` (MIT) to carry them.
-- [ ] FM6 "FM GROWL" (needs its own generated patch: `tools/` fm6 patches).
+- [x] FM6 **FM GROWL**: FM BASS's patch driven hard into AMP (MIDI program 8; FM6's bank moves to 9..).
 - **Palm mute on velocity/accent**: accented steps open; unaccented steps get a shorter decay and a lower cutoff
   (a per-track switch, implemented through the modulation matrix's velocity source if possible, else a new MOD
   destination).
