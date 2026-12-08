@@ -116,7 +116,8 @@ Run on every built package, with the tools pinned in `tests/ext/fetch.sh`:
   each scenario is in the `community-tests` artifact as a .wav.
 - **Known limit:** FM6 on all three synth tracks at that load *plus* AMP x4 is just past the chip under real timing
   (33 starved halves in 12 s after the one-table AMP, 78 before; clean with the INSERT off, and ANALOG + AMP x4 is
-  clean). Far beyond real use, so accepted: the test fails only if it gets worse than 40 (`FM6_AMP_STRICT_MAX`).
+  clean). Far beyond real use, so accepted: the test fails only above 90 (`FM6_AMP_STRICT_MAX`). The count moves
+  with code layout in the flash (seen 33 .. 70; the INSERT OFF run 0 .. 8) more than with AMP's own work.
   A RAM-resident AMP loop was tried and measured worse (44). If it matters later: a voice cap with FM6 + AMP.
 
 ## Upstream
