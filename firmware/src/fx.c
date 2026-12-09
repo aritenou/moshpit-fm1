@@ -191,22 +191,8 @@ static volatile uint8_t fx_glue;
 static int32_t glue_env, glue_g14 = 16384;   /* the detector (Q15 level); the gain now, Q14 */
 #define GLUE_T 6530                          /* -14 dBFS */
 #define GLUE_MAKEUP 23143                    /* +3 dB, Q14 */
-static uint32_t isqrt32(uint32_t x)
-{
-    uint32_t r = 0, b = 1u << 30;
-    while (b > x)
-        b >>= 2;
-    while (b) {
-        if (x >= r + b) {
-            x -= r + b;
-            r = (r >> 1) + b;
-        } else
-            r >>= 1;
-        b >>= 2;
-    }
-    return r;
-}
-static void glue_gain(void)                  /* once a block: 2:1 above GLUE_T = sqrt(T / env), then the makeup */
+static void glue_gain(void)                  /* once a block: 2:1 above GLUE_T = sqrt(T / env), then the makeup
+                                              * (isqrt32: engines/src/eng_noise.c) */
 {
     uint32_t g15 = 32768u;
     if (glue_env > GLUE_T)
