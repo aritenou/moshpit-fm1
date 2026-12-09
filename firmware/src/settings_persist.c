@@ -13,6 +13,7 @@
  *   1.6.1 2ND CORE ON (bit 7; 0 = OFF, one core, as before);
  * [15][13]: the ADPCM engine's favourites (1.8, favorites.c fav_bit: bit k = factory preset k; 0 = none, as before);
  * [15][10]: MENU > ANIM IDLE (1.2, Discussion #135, ui.c ui_idle: bit 0; 0 = off, ANIM as its bit in MENU's flags says);
+ *           MOSHPIT: bit 1, MENU > AUDIO > GLUE (0 = OFF; Felucca keeps the bit as saved);
  * [15][11]: PRESETS > LIST's category (1.2, Discussion #90, ui.c ui_lcat: 0 none = ALL / FAV as favorites.filter says);
  * [15][0..9], [12] (1.6, #244: CUSTOM, a palette of the user's: five RGB565 colours little endian, flags: ui.c ui_cpal); older
  * firmware keeps the bytes as saved and shows the built-in palette in persist_t.palette.

@@ -184,11 +184,50 @@ static inline int32_t spk_bass(int32_t m)
     return sb_hl + (sb_hl >> 1);      /* x1.5 (#180: x3 peaked at 1.5 .. 3.5 x a full-scale kick, the limiter */
 }                                     /* pulled the mix down up to 16 dB on each hit and the buzz took over) */
 
+/* MOSHPIT GLUE (MENU > AUDIO > GLUE, off by default: every sound as before): a gentle bus compressor before the
+ * limiter: stereo linked, 2:1 above -14 dBFS, ~11 ms attack, ~190 ms release, +3 dB makeup. The detector runs a
+ * sample at a time (a compare and a shift); the gain is worked out once a block (glue_gain) and applied as one multiply */
+static volatile uint8_t fx_glue;
+static int32_t glue_env, glue_g14 = 16384;   /* the detector (Q15 level); the gain now, Q14 */
+#define GLUE_T 6530                          /* -14 dBFS */
+#define GLUE_MAKEUP 23143                    /* +3 dB, Q14 */
+static uint32_t isqrt32(uint32_t x)
+{
+    uint32_t r = 0, b = 1u << 30;
+    while (b > x)
+        b >>= 2;
+    while (b) {
+        if (x >= r + b) {
+            x -= r + b;
+            r = (r >> 1) + b;
+        } else
+            r >>= 1;
+        b >>= 2;
+    }
+    return r;
+}
+static void glue_gain(void)                  /* once a block: 2:1 above GLUE_T = sqrt(T / env), then the makeup */
+{
+    uint32_t g15 = 32768u;
+    if (glue_env > GLUE_T)
+        g15 = isqrt32(((uint32_t)GLUE_T << 15) / (uint32_t)glue_env << 15);
+    glue_g14 = (int32_t)((g15 * GLUE_MAKEUP) >> 15);
+}
+static inline void glue_sample(int32_t *l, int32_t *r)
+{
+    int32_t al = *l < 0 ? -*l : *l, ar = *r < 0 ? -*r : *r, a = al > ar ? al : ar;
+    glue_env += a > glue_env ? (a - glue_env) >> 9 : glue_env > a ? -(((glue_env - a) >> 13) + 1) : 0;
+    *l = ((*l >> 2) * glue_g14) >> 12;       /* (>> 2 first: |l| may be far above Q15) */
+    *r = ((*r >> 2) * glue_g14) >> 12;
+}
+
 static inline void master_out(int32_t *l, int32_t *r)
 {
     int32_t al, ar, a;
     *l = dc_block(*l, &dc_l, &dce_l);
     *r = dc_block(*r, &dc_r, &dce_r);
+    if (fx_glue)
+        glue_sample(l, r);
     if (fx_lowcut) {                  /* two one-pole high-passes, error feedback as dc_block (the */
         uint32_t sh = fx_lowcut == 2u ? 5u : 6u;    /* rounded step stopped at |x - lc| < 32: an offset) */
         int32_t b = fx_lowcut == 2u ? spk_bass((*l + *r) >> 1) : 0;
@@ -1066,6 +1105,8 @@ static __attribute__((noinline)) void perf_master(int32_t *out, uint32_t n)
         mix_r[i] = (((mix_r[i] + wet[i]) >> 2) * mg) >> 10;
     }
     perf_block(mix_l, mix_r, n);
+    if (fx_glue)
+        glue_gain();
     for (i = 0; i < n; i++) {
         int32_t l = mix_l[i], r = mix_r[i];
         master_out(&l, &r);
@@ -1176,6 +1217,8 @@ static void mix_block(int32_t *out, uint32_t n)
         perf_master(out, n);
         return;
     }
+    if (fx_glue)
+        glue_gain();
     for (i = 0; i < n; i++) {
         int32_t l = (((mix_l[i] + wet[i]) >> 2) * mg) >> 10;
         int32_t r = (((mix_r[i] + wet[i]) >> 2) * mg) >> 10;

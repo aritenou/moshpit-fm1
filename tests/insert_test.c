@@ -614,6 +614,41 @@ static void test_kick_duck(void)
        fabs(20 * log10(soft_dip / soft_pre)) < 0.5);
 }
 
+/* MOSHPIT GLUE (MENU > AUDIO > GLUE): below -14 dBFS only the +3 dB makeup; 4 dB over it, 2:1 takes 2 dB and the
+ * makeup gives 3 back (+1 dB); OFF, the master as before (gain 0 dB) */
+static double glue_run(int on, double dbfs)
+{
+    static int32_t o[FS];
+    uint32_t i, b;
+    double amp = 32768.0 * pow(10.0, dbfs / 20.0), ein = 0, eout = 0;
+    fx_glue = (uint8_t)on;
+    glue_env = 0;
+    glue_g14 = 16384;
+    for (b = 0; b < FS / CTL; b++) {
+        if (fx_glue)
+            glue_gain();
+        for (i = 0; i < CTL; i++) {
+            uint32_t k = b * CTL + i;
+            int32_t x = (int32_t)(amp * sin(2.0 * 3.14159265358979 * 220.0 * k / FS)), l = x, r = x;
+            master_out(&l, &r);
+            o[k] = l;
+            if (k >= FS * 3u / 4u) {
+                ein += (double)x * x;
+                eout += (double)l * l;
+            }
+        }
+    }
+    fx_glue = 0;
+    return 10.0 * log10(eout / ein);
+}
+static void test_glue(void)
+{
+    double lo = glue_run(1, -26.0), hi = glue_run(1, -10.0), off = glue_run(0, -10.0);
+    printf("insert:   GLUE: %+.2f dB at -26 dBFS, %+.2f dB at -10 dBFS; OFF %+.2f dB\n", lo, hi, off);
+    ck("GLUE: +3 dB below -14 dBFS (makeup), about +1 dB 4 dB above (2:1), OFF as before",
+       fabs(lo - 3.0) < 0.5 && fabs(hi - 1.0) < 1.0 && fabs(off) < 0.3);
+}
+
 /* MOSHPIT: the riff bank (ANALOG CHUG .. TREMOLO, TRIO GROWL BASS) loads with AMP on its INSERT at full MIX, its
  * GAIN TONE LEVEL as the preset has them; a preset without one leaves the INSERT OFF */
 static void test_preset_amp(void)
@@ -738,6 +773,7 @@ int main(int argc, char **argv)
     test_amp_table();
     test_preset_amp();
     test_kick_duck();
+    test_glue();
     test_identity();
     test_types();
     test_glide();
