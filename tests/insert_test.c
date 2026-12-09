@@ -817,7 +817,6 @@ static void test_demo_song(const char *dir)
 int main(int argc, char **argv)
 {
     test_amp_table();
-    test_demo_song(argc > 1 ? argv[1] : 0);
     test_preset_amp();
     test_kick_duck();
     test_glue();
@@ -831,6 +830,7 @@ int main(int argc, char **argv)
         printf("insert: %d demos in %s (each TYPE on a loop: two bars dry, two with it)\n", demos(argv[1]), argv[1]);
         printf("insert: %d MOSHPIT demos in %s (the riff bank, METAL KIT, BEAT's library)\n", moshpit_demos(argv[1]), argv[1]);
     }
+    test_demo_song(argc > 1 ? argv[1] : 0);           /* (last: it sets the tempo and all four tracks) */
     if (bad) {
         printf("INSERT TEST FAILED (%d)\n", bad);
         return 1;
