@@ -369,6 +369,32 @@ static int test_slicer(void)
     return check("SLICER STUT: live (no recording, no repeat) while REPEAT has the buffer, dropped after", slicer_ok);
 }
 
+/* MOSHPIT BREAKDOWN's half time: while it runs the steps take twice as long; let go, full speed again */
+static int test_halftime(void)
+{
+    track_t *t0 = &trk[0];
+    uint32_t i, p0, p1, p2, keep_act = pf.act;
+    song_setup();
+    seq_start();
+    for (i = 0; i < 2u; i++)                        /* (step 1 fired) */
+        events_block(CTL);
+    p0 = t0->seq_pos;
+    pf.act = keep_act | PF_BIT(PF_BRK);
+    for (i = 0; i < 4u; i++)
+        events_block(CTL);
+    p1 = t0->seq_pos;
+    pf.act = keep_act & ~PF_BIT(PF_BRK);
+    for (i = 0; i < 4u; i++)
+        events_block(CTL);
+    p2 = t0->seq_pos;
+    pf.act = keep_act;
+    seq_stop();
+    printf("perform:  half time: %u then %u samples of the step in 4 blocks of %u\n", (unsigned)(p1 - p0),
+           (unsigned)(p2 - p1), (unsigned)CTL);
+    return check("BREAKDOWN (MOSHPIT): half time, the sequencer moves half as far while it runs",
+                 p1 - p0 == 2u * CTL && p2 - p1 == 4u * CTL);
+}
+
 /* -------------------------------------------------------------- 5. keys --- */
 static int test_keys(void)
 {
@@ -1737,6 +1763,7 @@ int main(int argc, char **argv)
     bad += test_too_long();
     bad += test_slicer();
     bad += test_keys();
+    bad += test_halftime();
     bad += test_idle();
     bad += test_misc();
     bad += test_harm();

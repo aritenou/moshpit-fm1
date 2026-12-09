@@ -50,8 +50,9 @@ enum { PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_OUP, P
        PF_KILL,                               /* MOSHPIT: KILL, every track muted while held (the band stops dead) */
        PF_DIVE,                               /* MOSHPIT: DIVE, a whammy dive: the synth tracks bend down 2 octaves
                                                * over a beat while held, back up in 0.15 s when let go */
-       PF_BRK,                                /* MOSHPIT: BREAKDOWN, every track but DRUM low-passed down to ~400 Hz
-                                               * over half a beat while held (the drums stay full), open in 0.1 s */
+       PF_BRK,                                /* MOSHPIT: BREAKDOWN, half time (seq.c events_block: the sequencer at
+                                               * half speed, internal clock) and every track but DRUM low-passed down
+                                               * to ~400 Hz over half a beat while held (the drums full), open in 0.1 s */
        PF_M1, PF_N = PF_M1 + NTRK };
 #define PF_NFX PF_M1                          /* the effects a white key can hold */
 #define PF_KEYS 16u                           /* the white keys F3 .. G5 */

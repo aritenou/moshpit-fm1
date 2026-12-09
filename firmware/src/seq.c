@@ -1480,6 +1480,11 @@ static void events_block(uint32_t n)
                 seq_n = midi_clock_advance(fm1_ms);
         }
     }
+    if (!clock_mode && (pf.act & PF_BIT(PF_BRK))) {    /* MOSHPIT BREAKDOWN: half time, the sequencer at half speed */
+        static uint32_t half_rem;                     /* (the odd sample carried, so no time is lost) */
+        seq_n = (n + half_rem) >> 1;
+        half_rem = (n + half_rem) & 1u;
+    }
     if (aud_req)
         seq_audition();                               /* (STEP PREVIEW: a step sounds, stopped) */
     chain_tick(clock_mode && chain.running ? midi_seq_preview(&trk[chain.clk], seq_n) : seq_n);
