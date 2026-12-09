@@ -74,15 +74,16 @@ marked `MOSHPIT` in the source, and covered by the existing tests.
 - [x] FX layer **KILL** (F5 by default): every track muted while held.
 - [x] FX layer **DIVE** (G5 by default): the synth tracks bend down 2 octaves over a beat, back in 0.15 s.
 - [x] FX layer **BREAKDOWN** (assignable): every track but DRUM low-passed to ~400 Hz over half a beat.
-- [ ] Half time as part of BREAKDOWN (the sequencer at half speed while held): not done.
-- [ ] Master: a gentle "glue" bus compressor before the existing limiter (not done: it would change every
-  preset's sound and render, so it needs its own switch in the settings first).
+- [x] BREAKDOWN is half time too: the sequencer at half speed while it runs (internal clock).
+- [x] **GLUE** (MENU > AUDIO > GLUE, OFF by default): a bus compressor before the limiter, 2:1 above -14 dBFS,
+  +3 dB makeup. OFF leaves every sound as before.
 
 ### Phase 5 — release
 - [x] Six demo clips (riff bank + METAL KIT + the beat library), rendered by `tests/insert_test.c` into the
   `test-renders` artifact, their levels in the log.
 - [x] The MOSHPIT Quick Guide (a Claude doc; exports to PDF / Word).
-- [ ] A demo project in the factory set (needs the project format's factory slots).
+- [x] **DEMO song**: a new unit (no autosave yet, RESTORE LAST ON) powers on with it, ready for PLAY: CHUG,
+  GROWL BASS, METAL LEAD on PHDOM, METAL KIT GALLOP, 170 BPM. Rendered with the demos.
 - GitHub release with the `.fwsc`, checksums, licences (as Felucca's `--release` build produces).
 - Optional: submit to thefirmwarehub.com.
 
