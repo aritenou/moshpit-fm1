@@ -1445,6 +1445,29 @@ static int autosave_boot(int allowed)
     return rc;
 }
 
+/* MOSHPIT: power-on with no autosave at all (a new unit, or after CLEAR ALL), RESTORE LAST ON and a clean boot: the
+ * DEMO song (ui_tools.c moshpit_demo), kept as the music now (nothing written until it changes). 1 = loaded */
+static int demo_boot(int allowed)
+{
+#if FELUCCA_FLASH
+    int n;
+    if (!flash_ok || !allowed || (ui_prefs & PREF_RESTORE_OFF))
+        return 0;
+    n = st_load(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire);
+    if (n > 0)
+        return 0;                                     /* (an autosave that did not load: left as autosave_boot left it) */
+    moshpit_demo();
+    as.saved = as.seen = autosave_sig();
+    as.t = fm1_ms;
+    proj_kept_now();
+    ui_message("MOSHPIT DEMO: PLAY");
+    return 1;
+#else
+    (void)allowed;
+    return 0;
+#endif
+}
+
 #if FELUCCA_FLASH
 _Static_assert(sizeof(project_store_t) <= ST_PAYLOAD_MAX, "project does not fit one flash sector");
 _Static_assert(sizeof(persist_t) <= ST_PAYLOAD_MAX, "settings do not fit one flash sector");

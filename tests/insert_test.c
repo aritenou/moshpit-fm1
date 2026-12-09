@@ -768,9 +768,56 @@ static int moshpit_demos(const char *dir)
     return (int)n;
 }
 
+/* MOSHPIT DEMO (ui_tools.c moshpit_demo, a new unit's first power-on): its tracks, sounds and steps, and that it plays
+ * (rendered to moshpit_0_demo_song.wav with the other demos) */
+static void test_demo_song(const char *dir)
+{
+    uint32_t i, b, frames, notes = 0;
+    double pk = 0, e = 0;
+    FILE *f = 0;
+    int ok;
+    fresh(0, 0);
+    moshpit_demo();
+    ok = str_eq(ENGINES[trk[0].eng_req]->presets[trk[0].preset].name, "CHUG") &&
+         str_eq(ENGINES[trk[1].eng_req]->presets[trk[1].preset].name, "GROWL BASS") &&
+         str_eq(ENGINES[trk[2].eng_req]->presets[trk[2].preset].name, "METAL LEAD") &&
+         str_eq(ENGINES[trk[3].eng_req]->presets[trk[3].preset].name, "METAL KIT") && song.g[G_BPM] == 170 &&
+         trk[0].p[P_ITYPE] == IT_AMP && trk[2].p[P_SCALE] == 16;
+    for (i = 0; i < 16u; i++)
+        notes += trk[0].step[i].n + trk[1].step[i].n + trk[2].step[i].n + (trk[3].step[i].hit != 0);
+    if (dir) {
+        char path[512];
+        snprintf(path, sizeof path, "%s/moshpit_0_demo_song.wav", dir);
+        f = fopen(path, "wb");
+    }
+    frames = 4u * 16u * ((uint32_t)FS * 60u / 170u / 4u) / CTL * CTL;
+    if (f)
+        wav_hdr(f, frames);
+    seq_start();
+    for (b = 0; b < frames / CTL; b++) {
+        mixb(1);
+        for (i = 0; i < CTL; i++) {
+            double m = fabs((double)out_buf[2u * i]);
+            pk = m > pk ? m : pk;
+            e += m * m;
+            if (f)
+                wav_put(f, out_buf[2u * i], out_buf[2u * i + 1u]);
+        }
+    }
+    seq_stop();
+    if (f)
+        fclose(f);
+    e = sqrt(e / frames);
+    printf("insert:   DEMO song: %u notes and hits a bar, RMS %.1f dBFS, peak %.1f dBFS\n", (unsigned)notes,
+           20 * log10(e / 32768.0 + 1e-9), 20 * log10(pk / 32768.0 + 1e-9));
+    ck("DEMO: T1 CHUG, T2 GROWL BASS, T3 METAL LEAD (PHDOM), T4 METAL KIT, 170 BPM; it plays (RMS above -30 dBFS, no full-scale peak)",
+       ok && notes > 30u && e > 32768.0 * 0.0316 && pk < 32767.0);
+}
+
 int main(int argc, char **argv)
 {
     test_amp_table();
+    test_demo_song(argc > 1 ? argv[1] : 0);
     test_preset_amp();
     test_kick_duck();
     test_glue();

@@ -691,3 +691,83 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
     tl_unlock(t, was, len);
     return msg;
 }
+
+/* MOSHPIT DEMO: the music a new MOSHPIT powers on with (project.c demo_boot: no autosave yet, RESTORE LAST ON), ready
+ * for PLAY: T1 CHUG galloping E power chords with a Phrygian F turn, T2 GROWL BASS under it, T3 METAL LEAD on the E
+ * Phrygian dominant scale, T4 METAL KIT's GALLOP; 170 BPM. Nothing is saved until it is changed */
+static uint32_t demo_preset(uint32_t e, const char *name)
+{
+    uint32_t k;
+    for (k = 0; ENGINES[e] && k < ENGINES[e]->npresets; k++)
+        if (str_eq(ENGINES[e]->presets[k].name, name))
+            return k;
+    return 0;
+}
+static uint32_t demo_engine(const char *name)
+{
+    uint32_t e;
+    for (e = 0; e < NENGINES; e++)
+        if (ENGINES[e] && str_eq(ENGINES[e]->name, name))
+            return e;
+    return 0;
+}
+static void demo_note(track_t *t, uint32_t i, const uint8_t *nt, uint32_t n, uint32_t acc)
+{
+    step_t *s = &t->step[i];
+    uint32_t k;
+    step_clear(s);
+    if (!n)
+        return;
+    s->n = (uint8_t)n;
+    for (k = 0; k < n && k < 4u; k++)
+        s->note[k] = nt[k];
+    s->time = ST_NOTE;
+    s->vel = acc ? 120 : 96;
+    s->flags = acc ? SF_ACCENT : 0u;
+}
+static void moshpit_demo(void)
+{
+    static const int8_t LEAD[16] = {0, -1, 1, -1, 4, -1, 5, -1, 7, -1, 8, 7, 5, 4, 1, -1};   /* E Phrygian dominant */
+    const tl_beat_t *g = &TL_BEATS[5];                      /* GALLOP */
+    uint32_t e_an = demo_engine("ANALOG"), e_tr = demo_engine("TRIO"), i, k;
+    track_t *t1 = &trk[0], *t2 = &trk[1], *t3 = &trk[2], *t4 = &trk[3];
+    set_engine_of(t1, e_an);
+    apply_preset_to(t1, demo_preset(e_an, "CHUG"));
+    set_engine_of(t2, e_tr);
+    apply_preset_to(t2, demo_preset(e_tr, "GROWL BASS"));
+    set_engine_of(t3, e_an);
+    apply_preset_to(t3, demo_preset(e_an, "METAL LEAD"));
+    set_engine_of(t4, ENGI_DRUM);
+    apply_preset_to(t4, demo_preset(ENGI_DRUM, "METAL KIT"));
+    song.g[G_BPM] = 170;
+    for (k = 0; k < NTRK; k++) {
+        trk[k].p[P_SLEN] = 16;
+        trk[k].p[P_ROOT] = 4;                                /* E */
+        trk[k].seq_active = 1;
+        for (i = 0; i < NSTEP; i++)
+            step_clear(&trk[k].step[i]);
+    }
+    t3->p[P_SCALE] = 16;                                     /* PHDOM */
+    for (i = 0; i < 16u; i++) {
+        uint32_t on = (0xDDDDu >> i) & 1u, acc = i % 4u == 0u, root = i >= 12u ? 41u : 40u;   /* (the turn: F) */
+        uint8_t pc[3] = {(uint8_t)root, (uint8_t)(root + 7u), (uint8_t)(root + 12u)};
+        uint8_t bs[1] = {(uint8_t)(root - 12u)};
+        uint8_t ld[1] = {(uint8_t)(64 + LEAD[i])};
+        demo_note(t1, i, pc, on ? 3u : 0u, acc);
+        demo_note(t2, i, bs, on ? 1u : 0u, acc);
+        demo_note(t3, i, ld, LEAD[i] >= 0 ? 1u : 0u, i % 8u == 0u);
+    }
+    for (i = 0; i < 16u; i++) {                              /* T4: GALLOP (as BEAT writes it) */
+        static const uint8_t LANE[6] = {DV_KICK, DV_SNARE, DV_HATC, DV_HATO, DV_TOM, DV_BELL};
+        const uint16_t m[6] = {g->kick, g->snare, g->hatc, g->hato, g->tom, g->crash};
+        uint32_t bit = 1u << i;
+        step_clear(&t4->step[i]);
+        for (k = 0; k < 6u; k++)
+            if (m[k] & bit) {
+                grid_hit(t4, i, LANE[k], 1);
+                if ((g->acc & bit) && k < 2u)
+                    grid_acc(t4, i, LANE[k], 1);
+            }
+    }
+    t3->p[P_LEVEL] = (int16_t)(t3->p[P_LEVEL] * 3 / 4);   /* (the lead a little under the riff) */
+}
