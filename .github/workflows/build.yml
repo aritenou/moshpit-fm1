@@ -135,6 +135,12 @@ jobs:
       - name: Build
         run: ./build.sh
 
+      # Emscripten: run_tests.sh then builds and tests the browser emulator too (web/emu: the firmware in WebAssembly)
+      - name: Emscripten (the browser emulator)
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.64
+
       - name: Host tests
         run: tests/run_tests.sh
 
@@ -146,6 +152,18 @@ jobs:
         if: always()
         run: python3 tools/ci/ppm_to_b64png.py build/ui_new/ppm/*splash*.ppm || true
 
+      # MOSHPIT in the browser emulator, as a person sees it: switched on, the splash, HOME, a chord held (PNG in the log)
+      - name: Browser emulator screenshots
+        if: always()
+        run: |
+          [ -f build/emu/felucca.wasm ] || { echo "no build/emu"; exit 0; }
+          pip install playwright==1.47.0 >/dev/null && python3 -m playwright install --with-deps chromium >/dev/null
+          (python3 -m http.server -d build/emu 8790 >/dev/null 2>&1 &) ; sleep 2
+          python3 tools/ci/emu_shots.py http://localhost:8790/ build/emu_shots
+          for f in build/emu_shots/*.png; do
+            n=$(basename "$f"); echo "=== PNG $n ==="; base64 -w 120 "$f"; echo "=== END $n ==="
+          done
+
       - name: Upload test renders (drum / insert demos, UI PNGs)
         if: always()
         uses: actions/upload-artifact@v4
@@ -156,6 +174,7 @@ jobs:
             build/insert_demo/
             build/ui_new/*.png
             build/ui_new/report.txt
+            build/emu_shots/
           if-no-files-found: ignore
 
   # Tests from the wider FM-1 community, on the package the firmware job built (tests/ext/):
