@@ -5,6 +5,8 @@ name: release
 on:
   push:
     tags: ["v[0-9].[0-9]*"]
+  release:                      # or a release published on GitHub (Releases > Draft a new release, tag vX.Y): the files
+    types: [published]          # are built and attached to it
 
 permissions:
   contents: write
@@ -66,7 +68,9 @@ jobs:
 
       - name: Release build
         run: |
-          VER="${GITHUB_REF_NAME#v}"
+          TAG="${{ github.event.release.tag_name || github.ref_name }}"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          VER="${TAG#v}"
           echo "VER=$VER" >> "$GITHUB_ENV"
           ./build.sh --release "$VER"
           cd "build/release-$VER"
@@ -79,5 +83,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           R="build/release-$VER"
-          gh release create "$GITHUB_REF_NAME" --title "MOSHPIT $GITHUB_REF_NAME" --notes-file docs/RELEASE_NOTES.md \
-            "$R/moshpit-$VER.fwsc" "$R/moshpit-$VER-app.bin" "$R/SHA256SUMS" "build/moshpit-$VER-licenses.zip"
+          FILES="$R/moshpit-$VER.fwsc $R/moshpit-$VER-app.bin $R/SHA256SUMS build/moshpit-$VER-licenses.zip"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "MOSHPIT $TAG" --notes-file docs/RELEASE_NOTES.md
+            gh release upload "$TAG" $FILES --clobber
+          else
+            gh release create "$TAG" --title "MOSHPIT $TAG" --notes-file docs/RELEASE_NOTES.md $FILES
+          fi
