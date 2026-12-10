@@ -164,6 +164,14 @@ jobs:
             n=$(basename "$f"); echo "=== PNG $n ==="; base64 -w 120 "$f"; echo "=== END $n ==="
           done
 
+      # The emulator's WebAssembly in the log too (base64), so it can be hosted elsewhere without the artifact download
+      - name: Browser emulator wasm, readable from the log
+        if: always()
+        run: |
+          [ -f build/emu/felucca.wasm ] || exit 0
+          sha256sum build/emu/felucca.wasm
+          echo "=== WASM felucca.wasm ==="; base64 -w 200 build/emu/felucca.wasm; echo "=== END WASM ==="
+
       - name: Upload test renders (drum / insert demos, UI PNGs)
         if: always()
         uses: actions/upload-artifact@v4
