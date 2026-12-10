@@ -1,0 +1,83 @@
+# MOSHPIT release: a tag vX.Y (or vX.Y-suffix) builds tools/build.py --release X.Y and publishes a GitHub release with
+# the package (identity FM-1_6XY), the app, SHA256SUMS and the licence files. The tests run on every push (build.yml).
+name: release
+
+on:
+  push:
+    tags: ["v[0-9].[0-9]*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Python deps
+        run: pip install Pillow fonttools
+
+      - name: Cache JieLi toolchain
+        id: tc
+        uses: actions/cache@v4
+        with:
+          path: ~/.jieli
+          key: jieli-toolchain-v1
+
+      - name: JieLi toolchain (clang 4.0.1 for pi32v2)
+        if: steps.tc.outputs.cache-hit != 'true'
+        run: tools/get_toolchain.sh
+
+      - name: Re-link cached toolchain
+        if: steps.tc.outputs.cache-hit == 'true'
+        run: |
+          TC="$(ls -d ~/.jieli/jieli-linux-toolchains-* | sort | tail -1)"
+          ln -sfn "$(basename "$TC")" ~/.jieli/toolchain
+
+      - name: Cache JieLi AC79 SDK files
+        id: sdk
+        uses: actions/cache@v4
+        with:
+          path: ~/fw-AC79_AIoT_SDK
+          key: ac79-sdk-V1.2.1-2023-12-13-files-v1
+
+      - name: JieLi AC79 SDK (3 boot files, Apache-2.0)
+        if: steps.sdk.outputs.cache-hit != 'true'
+        run: |
+          for try in 1 2 3 4; do
+            rm -rf /tmp/sdk
+            if git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+                 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git /tmp/sdk; then break; fi
+            [ "$try" = 4 ] && exit 1
+            echo "clone failed (try $try), retrying in 30 s"; sleep 30
+          done
+          for f in cpu/wl82/tools/uboot.boot cpu/wl82/tools/cfg_tool.bin cpu/wl82/tools/cfg/eq_cfg_hw.bin; do
+            mkdir -p "$HOME/fw-AC79_AIoT_SDK/$(dirname "$f")"
+            cp "/tmp/sdk/$f" "$HOME/fw-AC79_AIoT_SDK/$f"
+          done
+          rm -rf /tmp/sdk
+
+      - name: Release build
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          ./build.sh --release "$VER"
+          cd "build/release-$VER"
+          sha256sum -c SHA256SUMS
+          zip -r "../moshpit-$VER-licenses.zip" LICENSE LICENSING.md LICENSES ATTRIBUTION.txt 2>/dev/null || \
+            zip -r "../moshpit-$VER-licenses.zip" LICENSE LICENSING.md LICENSES
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          R="build/release-$VER"
+          gh release create "$GITHUB_REF_NAME" --title "MOSHPIT $GITHUB_REF_NAME" --notes-file docs/RELEASE_NOTES.md \
+            "$R/moshpit-$VER.fwsc" "$R/moshpit-$VER-app.bin" "$R/SHA256SUMS" "build/moshpit-$VER-licenses.zip"
