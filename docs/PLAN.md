@@ -33,7 +33,7 @@ marked `MOSHPIT` in the source, and covered by the existing tests.
 ### Phase 0 — foundation (this commit)
 - [x] Fork Felucca at upstream `a099e11` (v1.8.4, new-flash-chip support) into this repo.
 - [x] CI: GitHub Actions builds the `.fwsc` with JieLi's Linux toolchain and runs the host tests; artifacts uploaded.
-- [x] **AMP insert** (fx.c `IT_AMP`): tight low cut, 2 clip stages (2nd biased), cab low-pass, mid scoop.
+- [x] **AMP insert** (fx.c `IT_AMP`): tight ~440 Hz low cut, 3 clip stages (last biased) with a coupling high-pass, 3-pole cab low-pass (~7 kHz top), upper-mid grind band. Voiced in v0.2 against rendered spectra (tools/moshpit_tone.py).
 - [x] **METAL drum kit** (drum_voice.c / eng_drum.c `DK_METAL`) + `METAL KIT` preset.
 - [x] **TRIT chord** (chord.c `CH_TRIT`): root, b5, octave.
 - [ ] First CI run green. Expected follow-ups from the test suite:

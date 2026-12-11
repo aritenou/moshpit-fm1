@@ -13,12 +13,18 @@ MOSHPIT turns the M-VAVE FM-1 into a metal groovebox. It is a fork of [Felucca](
 
 ## What MOSHPIT adds
 
-- **AMP** insert (high gain, tight low cut, scooped mids) and **KICK DUCK** (AMP tracks dip under each kick)
+- **AMP** insert (three clip stages, tight low cut, 3-pole cab, upper-mid grind) and **KICK DUCK** (AMP tracks dip under each kick)
 - **METAL KIT** drums; the BEAT library: BLAST, HAMMER BLAST, SKANK, D-BEAT, GALLOP, DOUBLE BASS, BREAKDOWN, RIFF KICK
-- Riff presets with AMP: CHUG, METAL LEAD, DJENT, DOOM, TREMOLO, GROWL BASS, FM GROWL
+- Riff presets with AMP: CHUG, METAL LEAD, DJENT, DOOM, TREMOLO, GROWL BASS, FM GROWL (v0.2: re-voiced heavier: sustaining power chords, a dense distorted wall, a dark top)
 - BPM to 300; scales PHDOM and HUNG; the TRIT chord
 - FX layer: KILL (F5), DIVE (G5), BREAKDOWN (half time + muffled band, assignable)
 - MENU > AUDIO > GLUE bus compressor (off by default)
-- A demo song on first power-on; the BLOOD theme; MOSHPIT's own startup screen and identity
+- A demo song on first power-on (also in the browser emulator); the BLOOD theme; MOSHPIT's own startup screen and identity
 
 Source: https://github.com/aritenou/moshpit-fm1 (GPL-3.0). The plan and the known limits: `docs/PLAN.md`.
+
+## v0.2 changes
+
+- AMP re-voiced: the old voicing was muffled (almost nothing above 1 kHz) and quieter than the dry synth. Now: a ~440 Hz tight cut before the gain, three clip stages with a coupling filter between them, a 3-pole cab that keeps the 1-4 kHz crunch and drops the fizz above ~7 kHz, and an upper-mid grind band.
+- The seven riff presets were re-voiced on it: chords sustain instead of dying away, the filters open, detune and a little noise for grit, and the level matches the other presets.
+- The browser emulator powers on into the DEMO song, like a new unit.

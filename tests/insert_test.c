@@ -561,7 +561,7 @@ static void test_amp_table(void)
     for (v = -300000; v <= 300000; v += 7) {
         int32_t y = softclip(v), d;
         y = softclip(y * 3 + 6000) - b0;
-        y -= y >> 3;
+        y -= y >> 2;
         d = amp_curve(v) - y;
         d = d < 0 ? -d : d;
         worst = d > worst ? d : worst;

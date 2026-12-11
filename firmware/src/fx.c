@@ -663,9 +663,11 @@ static __attribute__((noinline)) void rev_side_mix(int32_t *l, int32_t *r, uint3
  * ISR's inlined path gains one test per part (track_t ins_run) */
 enum { IT_OFF, IT_SOFT, IT_HARD, IT_FOLD, IT_FUZZ, IT_CRUSH, IT_PHASER, IT_FLANGER, IT_CHORUS, IT_AMP, IT_N };
 /* MOSHPIT: AMP (appended, stored values stay as they were): a high-gain amp in front of a cab. GAIN (A), TONE (B: the
- * cab's corner, as the drives' TONE), LEVEL (C). A tight low cut (~110 Hz: palm mutes stay tight, no flub), two
- * cascaded clip stages, the second biased (asymmetric: the even harmonics of a tube stage), the cab's two one-pole
- * low-passes and a fixed mid scoop (a band ~300 Hz .. 2 kHz taken down by half), a DC blocker. The swept types are
+ * cab's corner, as the drives' TONE), LEVEL (C). As a modern metal amp: a tight low cut in front (~440 Hz, a boost
+ * pedal's: the low strings do not flub, the clipping gets the edges), stage 1 (GAIN, a clip: tanh is one at these
+ * gains), a coupling high-pass, stages 2 and 3 (one table, the third biased: a tube stage's even harmonics); the cab
+ * (two one-poles at TONE and a fixed third at ~7 kHz: no fizz), the grind band (~700 Hz .. 3.5 kHz up by half: the
+ * bite), a DC blocker. Voiced against renders (tests/moshpit_tone.c, tools/moshpit_tone.py). The swept types are
  * PHASR .. CHOR only (IT_SWEPT) */
 _Static_assert(INS_AMP == IT_AMP, "felucca_engine.h INS_AMP is fx.c IT_AMP");
 #define IT_SWEPT(t) ((uint32_t)(t) >= IT_PHASER && (uint32_t)(t) <= IT_CHORUS)
@@ -678,7 +680,7 @@ typedef struct {
     uint16_t wp;                        /* FLANG / CHOR: the line's next write */
     uint32_t ph;                        /* the sweep's phase */
     int32_t hp, lp1, lp2, dc, hold;     /* low cut (Q8), the two low-passes, DC blocker (Q8), CRUSH's held sample */
-    int32_t sa, sb;                     /* AMP: the mid scoop's two one-poles (Q4, as lp1 lp2) */
+    int32_t sa, sb;                     /* AMP: the grind band's two one-poles (Q4, as lp1 lp2) */
     int32_t px[PH_ST], py[PH_ST], fb;   /* PHASR: each stage's last input and output, the fed back */
     int16_t line[IL_LEN];               /* FLANG / CHOR, at a quarter (headroom) */
 } ins_t;
@@ -704,7 +706,7 @@ static __attribute__((noinline)) void amp_build(void)
     for (i = 0; i <= AMP_TN; i++) {                     /* two stages, the second biased (even harmonics) */
         int32_t y = softclip(((int32_t)i - (int32_t)(AMP_TN / 2u)) * 256);
         y = softclip(y * 3 + 6000) - b0;
-        amp_tab[i] = y - (y >> 3);
+        amp_tab[i] = y - (y >> 2);                      /* (x 3/4: headroom for the grind band) */
     }
     amp_ready = 1;
 }
@@ -742,8 +744,8 @@ static inline int32_t ins_shape(uint32_t ty, int32_t v, uint32_t sh)
 }
 static inline uint32_t ins_bits_sh(int32_t a) { return 15u - (uint32_t)(clamp(a, 0, 127) >> 3); }   /* BITS 1..16 */
 
-/* MOSHPIT: AMP's own loop (no per-sample type tests): low cut ~110 Hz -> GAIN -> the two stages (one table) -> the
- * cab's two one-poles (TONE) -> the mid scoop -> LEVEL -> DC blocker. The same steps and numbers as ins_drive had */
+/* MOSHPIT: AMP's own loop (no per-sample type tests): low cut ~440 Hz -> GAIN -> stage 1 -> coupling -> stages 2, 3
+ * (one table) -> the cab's three one-poles (TONE, ~7 kHz) -> the grind band -> LEVEL -> DC blocker */
 /* KICK DUCK (MOSHPIT): each kick of a DRUM track takes AMP_DUCK (-4 dB) off AMP's wet sound, at once (over the
  * block: no click), then gives it back with a ~60 ms time constant, so riffs leave room for the kick (the "tight"
  * modern metal mix). Block rate; idle (no kick for a while) it costs nothing */
@@ -752,13 +754,19 @@ static inline uint32_t ins_bits_sh(int32_t a) { return 15u - (uint32_t)(clamp(a,
 #define AMP_DUCK_NOW(s) ((s)->px[0])    /* the gain taken off now, Q15 (0 .. AMP_DUCK) */
 #define AMP_KSEEN(s) ((s)->px[1])       /* drum_kicks as last seen (eng_drum.c) */
 #define AMP_KINIT(s) ((s)->px[2])       /* kseen taken (a fresh INSERT does not duck at its first block) */
-#define AMP_DUCK_REL 25u                /* per sample, Q16 of the gain taken: 65536 / 2646 (60 ms) */
+#define AMP_DUCK_REL 25u
+#define AMP_HS(s) ((s)->px[3])         /* the coupling between the stages, Q8 */
+#define AMP_LP3(s) ((s)->py[0])        /* the cab's third low-pass */
+#define AMP_K3 22800u                   /* the cab's fixed third pole, Q16 (~7 kHz: the fizz off, as a 12" speaker) */
+#define AMP_PA 25760u                   /* the grind band: one-poles at ~3.5 kHz and ~700 Hz, Q16; their */
+#define AMP_PB 6220u                    /* difference x 1/2 added: the bite of the upper mids */                /* per sample, Q16 of the gain taken: 65536 / 2646 (60 ms) */
 static __attribute__((noinline)) void ins_amp(ins_t *s, const track_t *t, int32_t *b, uint32_t n, int32_t tw)
 {
     uint32_t i, kicks = drum_kicks;
     int32_t a = t->p[P_IA], g = 4096 + a * a * 12;     /* GAIN, Q12: 1x .. 48x */
     int32_t k = ins_lpk(t->p[P_IB]), lvl = LEVEL_Q12[t->p[P_IC] & 127];
     int32_t hp = s->hp, lp1 = s->lp1, lp2 = s->lp2, sa = s->sa, sb = s->sb, dc = s->dc, w = s->w;
+    int32_t hs = AMP_HS(s), lp3 = AMP_LP3(s);
     int32_t d0 = AMP_DUCK_NOW(s), d1, dstep;
     if (!amp_ready)
         amp_build();
@@ -781,18 +789,23 @@ static __attribute__((noinline)) void ins_amp(ins_t *s, const track_t *t, int32_
     for (i = 0; i < n; i++) {
         int32_t x = b[i], y, v;
         w += clamp(tw - w, -SL_SLOPE, SL_SLOPE);
-        hp += ((x << 8) - hp) >> 6;                     /* the low cut (Q8), ~110 Hz */
-        v = clamp(x - (hp >> 8), -230000, 230000);
-        y = amp_curve(((v >> 3) * g) >> 9) << 4;        /* (>> 3 first: 32 bits; x16 as ins_drive) */
-        v = mulq16(y - lp1, (uint32_t)k);               /* the cab: two one-pole low-passes */
+        hp += ((x << 8) - hp) >> 4;                     /* the tight low cut in front (Q8), ~440 Hz */
+        v = clamp(x - (hp >> 8), -65535, 65535);        /* (past it stage 1 is flat at any GAIN: 32 bits below) */
+        v = clamp(((v >> 3) * g) >> 9, -32767, 32767);  /* stage 1 */
+        hs += ((v << 8) - hs) >> 6;                     /* the coupling between the stages (Q8), ~110 Hz */
+        y = amp_curve((v - (hs >> 8)) * 3) << 4;        /* stages 2 and 3 (one table; x16 as ins_drive) */
+        v = mulq16(y - lp1, (uint32_t)k);               /* the cab: three one-pole low-passes */
         y = v + lp1;
         lp1 = y + v;
         v = mulq16(y - lp2, (uint32_t)k);
         y = v + lp2;
         lp2 = y + v;
-        sa += mulq16(y - sa, 16260u);                   /* the scoop: (LP 2 kHz - LP 300 Hz) / 2 taken out */
-        sb += mulq16(y - sb, 2795u);
-        y -= (sa - sb) >> 1;
+        v = mulq16(y - lp3, AMP_K3);
+        y = v + lp3;
+        lp3 = y + v;
+        sa += mulq16(y - sa, AMP_PA);                   /* the grind: (LP 3.5 kHz - LP 700 Hz) / 2 added */
+        sb += mulq16(y - sb, AMP_PB);
+        y += (sa - sb) >> 1;
         lvl += dstep;
         y = (((y + 8) >> 4) * (lvl >> 8)) >> 12;        /* LEVEL (and KICK DUCK) */
         dc += ((y << 8) - dc) >> 9;                     /* DC blocker, ~14 Hz */
@@ -800,6 +813,7 @@ static __attribute__((noinline)) void ins_amp(ins_t *s, const track_t *t, int32_
         b[i] = pf_mix(x, y, w);
     }
     AMP_DUCK_NOW(s) = d1;
+    AMP_HS(s) = hs, AMP_LP3(s) = lp3;
     s->hp = hp, s->lp1 = lp1, s->lp2 = lp2, s->sa = sa, s->sb = sb, s->dc = dc, s->w = w;
 }
 

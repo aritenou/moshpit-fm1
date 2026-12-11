@@ -15,7 +15,7 @@ at 240 and 300 BPM) and the browser emulator. The plan and the known limits: [do
 
 | Feature | Where | What |
 | --- | --- | --- |
-| **AMP insert** | INSERT page → TYPE `AMP` | High-gain amp + cab: tight ~110 Hz low cut, two clip stages (one table), cab low-pass, mid scoop. GAIN, TONE, LEVEL |
+| **AMP insert** | INSERT page → TYPE `AMP` | High-gain amp + cab: tight ~440 Hz low cut, three clip stages, 3-pole cab (no fizz), upper-mid grind. GAIN, TONE, LEVEL |
 | **KICK DUCK** | automatic on AMP tracks | Every kick of a DRUM track dips the AMP tracks ~3–4 dB for ~60 ms, so the kick cuts through |
 | **Riff presets** | PRESETS | ANALOG `CHUG`, `METAL LEAD`, `DJENT`, `DOOM`, `TREMOLO`; TRIO `GROWL BASS`; FM6 `FM GROWL` — each loads with AMP |
 | **METAL drum kit** | DRUM preset `METAL KIT` | Clicky kick, cracking snare, tight hats, floor tom, crash on the BELL lane |
