@@ -150,7 +150,7 @@ The chord keys (SCL > CHORD on the device, `firmware/src/chord.c`) are two track
 
 | id | label | values |
 | --- | --- | --- |
-| 81 | CHRD | enum: 0 OFF, 1 DIA3, 2 DIA7 (the triad / seventh of the track's ROOT and SCALE on the key: every tone in key), 3 MAJ, 4 MIN, 5 DOM7, 6 MAJ7, 7 MIN7, 8 SUS4, 9 POW (fixed shapes) |
+| 81 | CHRD | enum: 0 OFF, 1 DIA3, 2 DIA7 (the triad / seventh of the track's ROOT and SCALE on the key: every tone in key), 3 MAJ, 4 MIN, 5 DOM7, 6 MAJ7, 7 MIN7, 8 SUS4, 9 POW (fixed shapes); MOSHPIT: 10 TRIT (root, flat fifth, octave) |
 | 82 | VOIC | enum: 0 CLOSE, 1 OPEN (1-5-3), 2 INV1, 3 INV2, 4 +OCT (the root an octave down; a seventh drops its fifth) |
 
 With CHRD on, a key, a MIDI note of that track and so the arp's held notes play the chord (at most 4 notes),
@@ -176,7 +176,9 @@ that knows only ten names shows 10..12 by `DESC`'s names; a `SET` of 10..12 to a
 Since 1.5.6 (#218) `P_QUANT` (id 27, label "QNT") has 5 names: OFF SNAP WHITE SEQ, then SEQ+T (value 4, appended:
 SEQ, and the sequence's notes moved by TRN before they snap, as the keys are). An editor that knows four names shows 4
 by `DESC`'s name; older firmware clamps a stored or `SET` 4 to 3 (SEQ: the sequence snaps, not transposed).
-The FX layer's REV THROW and ECHO THROW (1.5.1) are performance only: no parameter, nothing in the protocol.
+The FX layer's REV THROW and ECHO THROW (1.5.1) are performance only: no parameter, nothing in the protocol. So are
+MOSHPIT's KILL, DIVE and BREAKDOWN (append-only effects on the white keys after ECHO THROW: KILL default on F5, DIVE
+on G5, BREAKDOWN assignable; the FX layer's map is the device's, not the protocol's).
 
 **Retired enum values (aliases).** A value that no longer exists keeps its number, so stored sounds stay valid:
 `DESC` names it like the value it now plays (an alias), the device never holds it (a `SET` of it lands on that value
@@ -184,8 +186,9 @@ and the reply says so) and its knob steps over it. Of a repeated name, the origi
 the name, else the last one with it; an editor should list only the originals and show an alias by its name when
 it ever sees one. Today: SAMPLE SET and GRAIN SRC 1 and 4 (once TRANH, PERC) = 0 PIANO; DRUM KIT (engine 10, E1)
 1, 2, 3 (once HAND, CYM, H+CYM; 1.0.5) = 6 (66), 5 (10), 8 (77): its names are STD 66 10 77 80 10 66 55 77 (1.5.6,
-#216: then 9 DEEP, 10 TIGHT, 11 PERC, appended; firmware before clamps them to 8, 77), the device's knob steps STD 80 10
-66 55 77 DEEP TIGHT PERC. An editor of before 1.0.5 (first of a name = original) offers 66 10 77
+#216: then 9 DEEP, 10 TIGHT, 11 PERC, appended; MOSHPIT: 12 METAL (a crash on BELL); firmware before clamps them to 8, 77, and a
+later firmware holds 12), the device's knob steps STD 80 10
+66 55 77 DEEP TIGHT PERC METAL. An editor of before 1.0.5 (first of a name = original) offers 66 10 77
 at 1..3 and hides 6 5 8: what it sets still plays the right kit, and the device answers with 6 5 8.
 
 ## Commands
@@ -623,7 +626,7 @@ when the track's engine is not the saved one).
   (`BACKUP_PUT` begin answers rc 1 for its size). Backups, `PROJECT` and the editor's project files carry the 3840 bytes.
 - **MIDI clock** has no SysEx. `G_CLOCK` selects the source: 0 INT, 1 USB, 2 TRS. With 1 or 2 the sequencer
   steps on that port's Clock pulses (the other port's are ignored), Start (0xFA) restarts from step 0,
-  Continue (0xFB) resumes and Stop (0xFC) stops; BPM follows the incoming tempo (40..240), and 500 ms
+  Continue (0xFB) resumes and Stop (0xFC) stops; BPM follows the incoming tempo (40..240; MOSHPIT 40..300, the measured quarter 1600..190 ms), and 500 ms
   without a pulse stops the transport. Changing `G_CLOCK` stops it.
 - Pitch bend, sustain (CC64), RPN 0 (bend range, ±0..24 semitones), CC120 / 121 / 123 are MIDI only and
   have no parameters, protocol or saved state. The standard CC map (1.1: CC5 7 10 71..75 91 93 94, README "MIDI
@@ -732,10 +735,10 @@ Five track parameters before the engine parameters, ahead of 1.5's TYPE and ESYN
 
 | id | label | values |
 | --- | --- | --- |
-| 96 | INSRT | enum (append-only): 0 OFF, 1 SOFT, 2 HARD, 3 FOLD, 4 FUZZ, 5 CRUSH, 6 PHASR, 7 FLANG, 8 CHOR; default OFF |
-| 97 | INS A | 0..127, default 64: SOFT .. FUZZ DRIVE (PCT), CRUSH BITS (1 + v / 8: 1..16), PHASR / FLANG / CHOR RATE (LFOHZ) |
-| 98 | INS B | 0..127, default 96: SOFT .. FUZZ TONE (CUTOFF), CRUSH RATE (v / 8 picks 689 919 1.1k 1.4k 1.8k 2.2k 2.8k 3.7k 4.4k 5.5k 7.4k 8.8k 11k 15k 22k 44k Hz), the swept ones DEPTH (PCT) |
-| 99 | INS C | 0..127, default 96: SOFT .. FUZZ LEVEL (DB, as LVL: 112 = 0 dB), CRUSH LPF (CUTOFF), the swept ones FDBK (PCT) |
+| 96 | INSRT | enum (append-only): 0 OFF, 1 SOFT, 2 HARD, 3 FOLD, 4 FUZZ, 5 CRUSH, 6 PHASR, 7 FLANG, 8 CHOR; MOSHPIT: 9 AMP (a high-gain amp and cab; KICK DUCK acts on it); default OFF |
+| 97 | INS A | 0..127, default 64: SOFT .. FUZZ DRIVE (PCT), CRUSH BITS (1 + v / 8: 1..16), PHASR / FLANG / CHOR RATE (LFOHZ), AMP GAIN (PCT, default 96) |
+| 98 | INS B | 0..127, default 96: SOFT .. FUZZ TONE (CUTOFF), CRUSH RATE (v / 8 picks 689 919 1.1k 1.4k 1.8k 2.2k 2.8k 3.7k 4.4k 5.5k 7.4k 8.8k 11k 15k 22k 44k Hz), the swept ones DEPTH (PCT), AMP TONE (CUTOFF, default 88) |
+| 99 | INS C | 0..127, default 96: SOFT .. FUZZ LEVEL (DB, as LVL: 112 = 0 dB), CRUSH LPF (CUTOFF), the swept ones FDBK (PCT), AMP LEVEL (DB, default 88) |
 | 100 | MIX | 0..127 (PCT), default 127: dry / wet; 0 = the dry track, bit for bit |
 
 `DESC` gives the generic labels and formats above (`INS A` .. `INS C`, PCT): the meaning of 97..99 depends on 96, as
@@ -985,7 +988,7 @@ F7` (rc 0, 16 entries, the first CC74 on T4 id 98).
 
 ## CUSTOM palette (80-81; 1.6)
 
-COLOR (MENU > DISPLAY, Discussion #239, #244) has a palette of the user's as its 11th value, CUSTOM. A palette is five
+COLOR (MENU > DISPLAY, Discussion #239, #244) has a palette of the user's as its last value, CUSTOM (the 12th after MOSHPIT appends BLOOD; 11th in Felucca 1.8.x). A palette is five
 stored colours, color1 color2 color3 primary secondary (1.7; 1.6 and before: BG SURF TEXT THEME ACCENT): color1 the
 background, color2 the identity colour (values, curves, selections; the card colour SURF is color1 + 12 % of it), color3
 the text, primary REC and the warnings, secondary the one active thing. The device derives the other tokens (SURF, MID,
@@ -1098,14 +1101,14 @@ is told: no list of settings is fixed in the editor. INFO advertises `4E 01 coun
   ABOUT).
   For a kind it does not know, an editor cannot find the tab (it does not know that kind's bytes).
 
-This firmware (count 33; tabs 0 DISPLAY, 1 CONTROL, 2 AUDIO, 3 MIDI, 4 SYSTEM (1.2; before: 3 SYSTEM); 1.0.5 had the
+This firmware (count 33; MOSHPIT adds GLUE, id 33: 34, or 33 in a FELUCCA_CPU2=0 build; tabs 0 DISPLAY, 1 CONTROL, 2 AUDIO, 3 MIDI, 4 SYSTEM (1.2; before: 3 SYSTEM); 1.0.5 had the
 first 12, 1.1 the first 15, 1.2 before SCALE LEDS the first 16, before SCREEN OFF the first 17, 1.1.5 the first 18, 1.2
 before MIDI IN the first 21, 1.2 the first 23, 1.3 / 1.4 the first 24, 1.5 / 1.5.1 the first 25, 1.5.5 .. 1.6 the first
 32; a FELUCCA_CPU2=0 build of 1.6.1 too):
 
 | index | id | name | kind | values (min 0) | default | tab |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0 | 0 | COLOR | 0 | 0..9: GREY GREEN AMBER ICE VIOLET ROSE PAPER HI-CON NIGHT MONO (the order of `UI_PALETTES`); 1.6: 10 CUSTOM while one is stored (CUSTOM palette, cmds 80, 81) | GREY | 0 DISPLAY |
+| 0 | 0 | COLOR | 0 | 0..9: GREY GREEN AMBER ICE VIOLET ROSE PAPER HI-CON NIGHT MONO (the order of `UI_PALETTES`); MOSHPIT: 10 BLOOD (appended); 1.6: CUSTOM while one is stored (10 in Felucca 1.8.x, 11 with BLOOD; CUSTOM palette, cmds 80, 81). A settings record moves between the two: 10 is BLOOD here and CUSTOM in Felucca 1.8.x | GREY | 0 DISPLAY |
 | 1 | 1 | STYLE | 0 | 0 FLAT, 1 LINE | FLAT | 0 DISPLAY |
 | 2 | 2 | LARGE | 0 | 0 OFF, 1 ON | OFF | 0 DISPLAY |
 | 3 | 3 | ANIM | 0 | 0 ON, 1 OFF, 2 IDLE (1.2: ON plus the LEDs' idle animation; firmware before: max 1) | ON | 0 DISPLAY |
@@ -1138,9 +1141,10 @@ before MIDI IN the first 21, 1.2 the first 23, 1.3 / 1.4 the first 24, 1.5 / 1.5
 | 30 | 30 | AUTO SELECT | 0 | 0 OFF, 1 ON (1.5.5) | OFF | 3 MIDI |
 | 31 | 31 | SCREEN WAKE | 0 | 0 +MIDI, 1 PANEL (1.5.5) | +MIDI | 3 MIDI |
 | 32 | 32 | 2ND CORE | 0 | 0 OFF, 1 ON (BETA) (1.6.1, Discussion #141: the second core renders some of the parts; from the next power-on) | OFF | 4 SYSTEM |
+| 33 | 33 | GLUE | 0 | 0 OFF, 1 ON (MOSHPIT: a 2:1 bus compressor above -14 dBFS, +3 dB, before the limiter; OFF leaves every sound as before) | OFF | 2 AUDIO |
 
-The device's AUDIO tab shows SPEAKER EQ, USB LEVEL, CLICK, CLICK LEVEL, COUNT-IN and (1.2) TUNE (index 9, 10, 12, 13,
-14, 22).
+The device's AUDIO tab shows SPEAKER EQ, USB LEVEL, GLUE (MOSHPIT), CLICK, CLICK LEVEL, COUNT-IN and (1.2) TUNE (index 9,
+10, 33, 12, 13, 14, 22).
 CLICK: the metronome while the transport runs: OFF, REC (while a track is armed), ON (always); CLICK LEVEL its
 level; COUNT-IN: PLAY from stop with a track armed counts in that many bars first (internal clock only). The click
 goes to the headphones / speaker, never into USB audio or a recording (README: Metronome and count-in). Applied at
@@ -1211,7 +1215,7 @@ Example (bytes in hex): `F0 7D 46 4C 48 04 F7` asks for index 4; the reply
 `F0 7D 46 4C 48 04 04 00 02 40 00 40 03 40 4C 45 44 53 00 4F 46 46 00 44 49 4D 20 4C 4F 00 44 49 4D 20 48 49 00 49 4E 56 00 00 44 49 53 50 4C 41 59 00 F7`
 is index 4, id 4, kind 0, value 2 (`02 40`), min 0 (`00 40`), max 3 (`03 40`), "LEDS", then "OFF" "DIM LO"
 "DIM HI" "INV", then tab 0 "DISPLAY" (1.0.4 firmware: the same reply without `00 44 49 53 50 4C 41 59 00`). `F0 7D 46 4C 49 04 03 40 F7` sets LEDS to INV and answers `F0 7D 46 4C 49 00 04 03 40 F7` (rc 0).
-`F0 7D 46 4C 49 00 32 40 F7` (COLOR 50) answers `F0 7D 46 4C 49 00 00 09 40 F7` (clamped to 9, MONO).
+`F0 7D 46 4C 49 00 32 40 F7` (COLOR 50) answers `F0 7D 46 4C 49 00 00 09 40 F7` (clamped to 9, MONO; MOSHPIT: 10, BLOOD).
 `F0 7D 46 4C 49 0E 01 40 F7` sets COUNT-IN to 1 BAR and answers `F0 7D 46 4C 49 00 0E 01 40 F7` (1.1).
 `F0 7D 46 4C 49 16 74 3F F7` (TUNE -12) answers `F0 7D 46 4C 49 00 16 74 3F F7` (rc 0, 1.2).
 `F0 7D 46 4C 48 20 F7` answers `F0 7D 46 4C 48 20 7F F7` (no index 32; 1.5.5 before SCREEN WAKE: none past 30, `1F`; 1.5 / 1.5.1: none past 24, `19`; 1.3 / 1.4: none past 23, `18`; 1.2: none past 22, `17`; before MIDI IN: none past 20, `15`; before SCOPE: none past 17, `12`; before SCREEN OFF: none past 16, `11`; 1.2 before SCALE LEDS: none past 15, `10`; 1.1 firmware: none past 14, `0F`; 1.0.5: none past 11, `0C`).
