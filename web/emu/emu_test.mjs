@@ -120,6 +120,9 @@ check("FX held: its button and the effects' keys breathe, none lit; let go: noth
 }
 
 // ---- a user preset saved from the panel, kept across a fresh instance
+// 1.8.5: a user preset holds a 16-step mono phrase (no chords, no motion); the MOSHPIT demo's T1 is chording riffs, so
+// SAVE there is refused (NO ROOM - PROJECT). Select T2 (GROWL BASS, mono) first.
+a.turn(EN.ALGO, 1);
 const w0 = a.ex.web_flash_writes_count();
 a.tap(B.SAVE);
 a.tap(B.OCTUP);
