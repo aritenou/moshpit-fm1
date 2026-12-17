@@ -31,7 +31,8 @@ marked `MOSHPIT` in the source, and covered by the existing tests.
 ## Phases
 
 ### Phase 0 — foundation (this commit)
-- [x] Fork Felucca at upstream `a099e11` (v1.8.4, new-flash-chip support) into this repo.
+- [x] Fork Felucca at upstream `a099e11` (v1.8.4, new-flash-chip support) into this repo; merged upstream v1.8.5
+  (`f5b8b5d`: rescue UC25HQ80, the TRS clock tempo gate, SONG patterns) for v0.2.
 - [x] CI: GitHub Actions builds the `.fwsc` with JieLi's Linux toolchain and runs the host tests; artifacts uploaded.
 - [x] **AMP insert** (fx.c `IT_AMP`): tight ~440 Hz low cut, 3 clip stages (last biased) with a coupling high-pass, 3-pole cab low-pass (~7 kHz top), upper-mid grind band. Voiced in v0.2 against rendered spectra (tools/moshpit_tone.py).
 - [x] **METAL drum kit** (drum_voice.c / eng_drum.c `DK_METAL`) + `METAL KIT` preset.
@@ -64,7 +65,7 @@ marked `MOSHPIT` in the source, and covered by the existing tests.
 
 ### Phase 3 — the drummer
 - [x] **BPM to 300**: every tempo-derived length divides by it (no overflow); external MIDI clock to 300; LFO SYNC
-  and SLICER tests sweep 300. (The metal stress test still runs at 240.)
+  and SLICER tests sweep 300. (The metal stress test runs at 240, and at 300 for ANALOG + AMP x4.)
 - [x] **Metal beat library** on SEQ TOOLS > BEAT (each press the next): BASIC, BLAST, HAMMER BLAST, SKANK, D-BEAT,
   GALLOP, DOUBLE BASS, BREAKDOWN, RIFF KICK (the kick on the first riff track's notes and accents).
 - Fills: a tom-roll and a snare-roll generator on FILL.
@@ -117,8 +118,8 @@ Run on every built package, with the tools pinned in `tests/ext/fetch.sh`:
   each scenario is in the `community-tests` artifact as a .wav.
 - **Known limit:** FM6 on all three synth tracks at that load *plus* AMP x4 is just past the chip under real timing
   (33 starved halves in 12 s after the one-table AMP, 78 before; clean with the INSERT off, and ANALOG + AMP x4 is
-  clean). Far beyond real use, so accepted: the test fails only above 90 (`FM6_AMP_STRICT_MAX`). The count moves
-  with code layout in the flash (seen 33 .. 70; the INSERT OFF run 0 .. 8) more than with AMP's own work.
+  clean). Far beyond real use, so accepted and reported, not gated (the count moves with code layout in the flash —
+  seen 33 .. 70; the INSERT OFF run 0 .. 8 — more than with AMP's own work).
   A RAM-resident AMP loop was tried and measured worse (44). If it matters later: a voice cap with FM6 + AMP.
 
 ## Upstream

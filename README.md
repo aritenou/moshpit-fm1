@@ -3,11 +3,11 @@
 Moshpit turns the M-VAVE FM-1 into a pocket metal groovebox: a high-gain amp on every track, a metal drum kit, riff
 presets, blast beats, gallops and breakdowns at up to 300 BPM, and performance keys for stops and whammy dives.
 
-It is a fork of [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita / Hügelton Instruments (GPL-3.0-only),
+It is a fork of [Felucca](https://github.com/hugelton/Felucca) v1.8.5 by Leo Kuroshita / Hügelton Instruments (GPL-3.0-only),
 a mature multi-engine, 4-track firmware for the FM-1. Everything Felucca does, Moshpit does; Moshpit adds the metal.
 Felucca's own README is in [docs/FELUCCA_README.md](docs/FELUCCA_README.md).
 
-**Status: v0.1 released, not yet tested on hardware.** Every build passes Felucca's host tests and the community tests
+**Status: v0.2 released, not yet tested on hardware.** Every build passes Felucca's host tests and the community tests
 (Adafruit's flasher rules, m-bootloader's package reader, the fm1-emu emulator on both flash chips, a metal stress test
 at 240 and 300 BPM) and the browser emulator. The plan and the known limits: [docs/PLAN.md](docs/PLAN.md).
 
@@ -29,13 +29,13 @@ at 240 and 300 BPM) and the browser emulator. The plan and the known limits: [do
 
 ## Install
 
-Download `moshpit-0.1.fwsc` and `SHA256SUMS` from [Releases](https://github.com/aritenou/moshpit-fm1/releases) and
+Download `moshpit-0.2.fwsc` and `SHA256SUMS` from [Releases](https://github.com/aritenou/moshpit-fm1/releases) and
 check them (`sha256sum -c SHA256SUMS`). Install with the command-line installer in this repo (needs
 `pip3 install mido python-rtmidi`):
 
 ```
 python3 tools/fm1_install.py --info                 # the FM-1 connected, its identity now
-python3 tools/fm1_install.py moshpit-0.1.fwsc       # install; it restarts and should report FM-1_601
+python3 tools/fm1_install.py moshpit-0.2.fwsc       # install; it restarts and should report FM-1_602
 ```
 
 M-VAVE's own web updater refuses community firmware. Before installing anything, download M-VAVE's stock firmware

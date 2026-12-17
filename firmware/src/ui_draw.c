@@ -1371,7 +1371,7 @@ static void draw_columns(void)
 /* MOSHPIT: its name and version over Felucca's (the line under the name), the credit at the bottom; between the
  * two bands a bar of blood with its drips (splash_blood) */
 #ifndef MOSHPIT_VERSION
-#define MOSHPIT_VERSION "v0.1"   /* Moshpit's own version (Felucca's is FELUCCA_VERSION, beside it on the splash) */
+#define MOSHPIT_VERSION "v0.2"   /* Moshpit's own version (Felucca's is FELUCCA_VERSION, beside it on the splash) */
 #endif
 static const char *const SPLASH_LINES[] = {"MOSHPIT", MOSHPIT_VERSION " / " FELUCCA_VERSION, "Felucca by H\xFCgelton",
                                            "with community"};

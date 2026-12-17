@@ -1,4 +1,4 @@
-MOSHPIT turns the M-VAVE FM-1 into a metal groovebox. It is a fork of [Felucca](https://github.com/hugelton/Felucca) v1.8.4 (GPL-3.0).
+MOSHPIT turns the M-VAVE FM-1 into a metal groovebox. It is a fork of [Felucca](https://github.com/hugelton/Felucca) v1.8.5 (GPL-3.0).
 
 **Not yet tested on a real FM-1.** Every build passes the host tests and the community tests (Adafruit's flasher rules, m-bootloader's package reader, the fm1-emu emulator on both flash chips). Before installing, download M-VAVE's stock firmware from m-vave.com so you can always go back.
 
@@ -25,6 +25,7 @@ Source: https://github.com/aritenou/moshpit-fm1 (GPL-3.0). The plan and the know
 
 ## v0.2 changes
 
+- Felucca 1.8.5 merged: the TRS MIDI clock tempo gate (no zipper on ±1 ms jitter), the SONG mode pattern fix, and the UC25HQ80 rescue fix in the hardware layer.
 - AMP re-voiced: the old voicing was muffled (almost nothing above 1 kHz) and quieter than the dry synth. Now: a ~440 Hz tight cut before the gain, three clip stages with a coupling filter between them, a 3-pole cab that keeps the 1-4 kHz crunch and drops the fizz above ~7 kHz, and an upper-mid grind band.
 - The seven riff presets were re-voiced on it: chords sustain instead of dying away, the filters open, detune and a little noise for grit, and the level matches the other presets.
 - The browser emulator powers on into the DEMO song, like a new unit.
