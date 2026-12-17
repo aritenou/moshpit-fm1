@@ -58,3 +58,13 @@ runs:
           cp "/tmp/sdk/$f" "$HOME/fw-AC79_AIoT_SDK/$f"
         done
         rm -rf /tmp/sdk
+
+    # The host tests' OTA / package tests (tools/fm1pkg_make.py) read the same three files: carry them in the
+    # build artifact so the test jobs need no toolchain or SDK install of their own (AC79_SDK=build/sdk).
+    - name: Stage the SDK boot files for the host tests
+      shell: bash
+      run: |
+        for f in cpu/wl82/tools/uboot.boot cpu/wl82/tools/cfg_tool.bin cpu/wl82/tools/cfg/eq_cfg_hw.bin; do
+          mkdir -p "build/sdk/$(dirname "$f")"
+          cp "$HOME/fw-AC79_AIoT_SDK/$f" "build/sdk/$f"
+        done

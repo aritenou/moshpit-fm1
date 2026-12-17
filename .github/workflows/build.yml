@@ -32,6 +32,7 @@ jobs:
             build/felucca.dis
             build/gen/
             build/loader/
+            build/sdk/
 
   # The host tests (tests/run_tests.sh) and the browser emulator on the build the package job made: no toolchain here.
   host-tests:
@@ -62,6 +63,8 @@ jobs:
           version: 3.1.64
 
       - name: Host tests
+        env:
+          AC79_SDK: ${{ github.workspace }}/build/sdk
         run: tests/run_tests.sh
 
       - name: UI lint findings, readable from the log
