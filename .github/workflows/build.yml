@@ -1,5 +1,5 @@
-# Moshpit CI: build the FM-1 firmware package (.fwsc) and run the host tests on every push.
-# The JieLi toolchain is Linux x86-64 only, so GitHub's ubuntu runners build it natively (no Docker).
+# Moshpit CI: build the FM-1 firmware package (.fwsc) once, then run the host tests and the community tests on
+# that build. The JieLi toolchain is Linux x86-64 only, so GitHub's ubuntu runners build it natively (no Docker).
 name: build
 
 on:
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  # The package alone (a few minutes with the caches), so the community tests need not wait for the host tests
+  # The package alone (a few minutes with the caches): the host and community tests start from its build/ tree.
   package:
     runs-on: ubuntu-24.04
     steps:
@@ -16,67 +16,26 @@ jobs:
         with:
           submodules: recursive
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Python deps
-        run: pip install Pillow fonttools
-
-      - name: Cache JieLi toolchain
-        id: tc
-        uses: actions/cache@v4
-        with:
-          path: ~/.jieli
-          key: jieli-toolchain-v1
-
-      - name: JieLi toolchain (clang 4.0.1 for pi32v2)
-        if: steps.tc.outputs.cache-hit != 'true'
-        run: tools/get_toolchain.sh
-
-      - name: Re-link cached toolchain
-        if: steps.tc.outputs.cache-hit == 'true'
-        run: |
-          TC="$(ls -d ~/.jieli/jieli-linux-toolchains-* | sort | tail -1)"
-          ln -sfn "$(basename "$TC")" ~/.jieli/toolchain
-
-      # The build uses three files of the SDK: keep just those in the cache, so a flaky gitee.com
-      # (run 3: the clone cut off mid-transfer) only matters on the first run.
-      - name: Cache JieLi AC79 SDK files
-        id: sdk
-        uses: actions/cache@v4
-        with:
-          path: ~/fw-AC79_AIoT_SDK
-          key: ac79-sdk-V1.2.1-2023-12-13-files-v1
-
-      - name: JieLi AC79 SDK (3 boot files, Apache-2.0)
-        if: steps.sdk.outputs.cache-hit != 'true'
-        run: |
-          for try in 1 2 3 4; do
-            rm -rf /tmp/sdk
-            if git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
-                 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git /tmp/sdk; then break; fi
-            [ "$try" = 4 ] && exit 1
-            echo "clone failed (try $try), retrying in 30 s"; sleep 30
-          done
-          for f in cpu/wl82/tools/uboot.boot cpu/wl82/tools/cfg_tool.bin cpu/wl82/tools/cfg/eq_cfg_hw.bin; do
-            mkdir -p "$HOME/fw-AC79_AIoT_SDK/$(dirname "$f")"
-            cp "/tmp/sdk/$f" "$HOME/fw-AC79_AIoT_SDK/$f"
-          done
-          rm -rf /tmp/sdk
+      - uses: ./.github/actions/jieli
 
       - name: Build
         run: ./build.sh
 
-      - name: Upload firmware
+      # What the tests read: the package, the app, the disassembly (target budget), generated tables, the loader.
+      - name: Upload firmware and build tree
         uses: actions/upload-artifact@v4
         with:
-          name: moshpit-fwsc
+          name: moshpit-build
           path: |
             build/felucca.fwsc
             build/felucca.bin
+            build/felucca.dis
+            build/gen/
+            build/loader/
 
-  firmware:
+  # The host tests (tests/run_tests.sh) and the browser emulator on the build the package job made: no toolchain here.
+  host-tests:
+    needs: package
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -90,50 +49,11 @@ jobs:
       - name: Python deps
         run: pip install Pillow fonttools
 
-      - name: Cache JieLi toolchain
-        id: tc
-        uses: actions/cache@v4
+      - name: Get the build
+        uses: actions/download-artifact@v4
         with:
-          path: ~/.jieli
-          key: jieli-toolchain-v1
-
-      - name: JieLi toolchain (clang 4.0.1 for pi32v2)
-        if: steps.tc.outputs.cache-hit != 'true'
-        run: tools/get_toolchain.sh
-
-      - name: Re-link cached toolchain
-        if: steps.tc.outputs.cache-hit == 'true'
-        run: |
-          TC="$(ls -d ~/.jieli/jieli-linux-toolchains-* | sort | tail -1)"
-          ln -sfn "$(basename "$TC")" ~/.jieli/toolchain
-
-      # The build uses three files of the SDK: keep just those in the cache, so a flaky gitee.com
-      # (run 3: the clone cut off mid-transfer) only matters on the first run.
-      - name: Cache JieLi AC79 SDK files
-        id: sdk
-        uses: actions/cache@v4
-        with:
-          path: ~/fw-AC79_AIoT_SDK
-          key: ac79-sdk-V1.2.1-2023-12-13-files-v1
-
-      - name: JieLi AC79 SDK (3 boot files, Apache-2.0)
-        if: steps.sdk.outputs.cache-hit != 'true'
-        run: |
-          for try in 1 2 3 4; do
-            rm -rf /tmp/sdk
-            if git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
-                 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git /tmp/sdk; then break; fi
-            [ "$try" = 4 ] && exit 1
-            echo "clone failed (try $try), retrying in 30 s"; sleep 30
-          done
-          for f in cpu/wl82/tools/uboot.boot cpu/wl82/tools/cfg_tool.bin cpu/wl82/tools/cfg/eq_cfg_hw.bin; do
-            mkdir -p "$HOME/fw-AC79_AIoT_SDK/$(dirname "$f")"
-            cp "/tmp/sdk/$f" "$HOME/fw-AC79_AIoT_SDK/$f"
-          done
-          rm -rf /tmp/sdk
-
-      - name: Build
-        run: ./build.sh
+          name: moshpit-build
+          path: build
 
       # Emscripten: run_tests.sh then builds and tests the browser emulator too (web/emu: the firmware in WebAssembly)
       - name: Emscripten (the browser emulator)
@@ -185,7 +105,7 @@ jobs:
             build/emu_shots/
           if-no-files-found: ignore
 
-  # Tests from the wider FM-1 community, on the package the firmware job built (tests/ext/):
+  # Tests from the wider FM-1 community, on the package the package job built (tests/ext/):
   # Adafruit's flasher package rules, m-bootloader's package reader, and the fm1-emu emulator
   # (both flash chips, real timing, a flaky second core, saves and power cuts).
   community-tests:
@@ -197,7 +117,7 @@ jobs:
       - name: Get the package
         uses: actions/download-artifact@v4
         with:
-          name: moshpit-fwsc
+          name: moshpit-build
           path: build
 
       - name: Emulator's build and runtime libraries

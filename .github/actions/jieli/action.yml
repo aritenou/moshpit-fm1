@@ -1,0 +1,60 @@
+# MOSHPIT CI: the JieLi toolchain (clang 4.0.1 for pi32v2) and the three AC79 SDK files the build reads, cached
+# between runs. Shared by build.yml (package) and release.yml so the bootstrap lives in one place.
+#   - uses: ./.github/actions/jieli        (after actions/checkout)
+name: JieLi toolchain and AC79 SDK
+description: Install the JieLi pi32v2 toolchain and the AC79 SDK boot files, cached.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Python deps
+      shell: bash
+      run: pip install Pillow fonttools
+
+    - name: Cache JieLi toolchain
+      id: tc
+      uses: actions/cache@v4
+      with:
+        path: ~/.jieli
+        key: jieli-toolchain-v1
+
+    - name: JieLi toolchain (clang 4.0.1 for pi32v2)
+      if: steps.tc.outputs.cache-hit != 'true'
+      shell: bash
+      run: tools/get_toolchain.sh
+
+    - name: Re-link cached toolchain
+      if: steps.tc.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        TC="$(ls -d ~/.jieli/jieli-linux-toolchains-* | sort | tail -1)"
+        ln -sfn "$(basename "$TC")" ~/.jieli/toolchain
+
+    # The build uses three files of the SDK: keep just those in the cache, so a flaky gitee.com
+    # (run 3: the clone cut off mid-transfer) only matters on the first run.
+    - name: Cache JieLi AC79 SDK files
+      id: sdk
+      uses: actions/cache@v4
+      with:
+        path: ~/fw-AC79_AIoT_SDK
+        key: ac79-sdk-V1.2.1-2023-12-13-files-v1
+
+    - name: JieLi AC79 SDK (3 boot files, Apache-2.0)
+      if: steps.sdk.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        for try in 1 2 3 4; do
+          rm -rf /tmp/sdk
+          if git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+               https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git /tmp/sdk; then break; fi
+          [ "$try" = 4 ] && exit 1
+          echo "clone failed (try $try), retrying in 30 s"; sleep 30
+        done
+        for f in cpu/wl82/tools/uboot.boot cpu/wl82/tools/cfg_tool.bin cpu/wl82/tools/cfg/eq_cfg_hw.bin; do
+          mkdir -p "$HOME/fw-AC79_AIoT_SDK/$(dirname "$f")"
+          cp "/tmp/sdk/$f" "$HOME/fw-AC79_AIoT_SDK/$f"
+        done
+        rm -rf /tmp/sdk
