@@ -56,6 +56,10 @@ static void fl_plain_window_init(void) {}
 #define FL_FAR(fn) (fn)
 #include "../firmware/src/storage.c"
 #include "../firmware/src/upreset.c"
+/* MOSHPIT: the DEMO song (ui_tools.c moshpit_demo, rendered in insert_test): here a stub, so what is tested is
+ * demo_boot's flash conditions (project.c), not the song's contents */
+static int demo_calls;
+static void moshpit_demo(void) { demo_calls++; }
 #include "../firmware/src/project.c"
 
 enum { ED_UI_STATE = 34, ED_UI_SET, ED_UI_PALETTES, ED_FAV_GET, ED_FAV_SET };
@@ -422,6 +426,63 @@ static int autosave_test(void)
     return bad;
 }
 
+
+/* ---- MOSHPIT: demo_boot (project.c): a power-on with no autosave at all, RESTORE LAST ON and a clean boot loads the
+ * DEMO song as the music now (nothing written until it changes); an autosave, an unclean boot, no flash or a record
+ * that is no project: no demo ---- */
+static int demo_test(void)
+{
+    int bad = 0, ok;
+    reset();
+    as_power_on();
+    as_erases = 0;
+    demo_calls = 0;
+    ok = demo_boot(1) == 1 && demo_calls == 1 && ui.msg_t && str_eq(ui.msg, "MOSHPIT DEMO: PLAY");
+    as_run(120000u);
+    bad += check("demo: a new unit (no autosave): the DEMO song, MOSHPIT DEMO: PLAY, nothing written",
+                 ok && !as.writes && !as_erases);
+    as_edit(0);
+    as_run(11000u);
+    bad += check("demo: unchanged, none written; the first change autosaves it (one write)", as.writes == 1u);
+    as_power_on();                                       /* the next power-on: the autosave, not the demo */
+    as_erases = 0;
+    demo_calls = 0;
+    ok = autosave_boot(1) == 1 && demo_boot(1) == 0 && demo_calls == 0;
+    as_run(60000u);
+    bad += check("demo: an autosave present: restored, no demo, nothing written", ok && !as.writes && !as_erases);
+    as_power_on();
+    ui_prefs |= PREF_RESTORE_OFF;
+    demo_calls = 0;
+    ok = autosave_boot(1) == 0 && demo_boot(1) == 0 && demo_calls == 0;
+    as_edit(1);
+    as_run(120000u);
+    bad += check("demo: RESTORE LAST OFF: no demo, nothing written", ok && !as.writes && demo_calls == 0);
+    ui_prefs &= (uint8_t)~PREF_RESTORE_OFF;
+    as_power_on();                                       /* a crash / hang / failed boot: not allowed */
+    demo_calls = 0;
+    bad += check("demo: after an unclean boot (allowed 0): no demo",
+                 autosave_boot(0) == 0 && demo_boot(0) == 0 && !demo_calls);
+    as_power_on();                                       /* a dead flash / a build without it */
+    flash_ok = 0;
+    demo_calls = 0;
+    bad += check("demo: no flash: no demo", autosave_boot(1) == 0 && demo_boot(1) == 0 && !demo_calls);
+    flash_ok = 1;
+    reset();                                             /* a valid record that is no project: ignored, no demo */
+    as_power_on();
+    st_save(OBJ_AUTOSAVE, "NOT A PROJECT", 13u);
+    demo_calls = 0;
+    bad += check("demo: a record that is no project: no demo",
+                 autosave_boot(1) == 0 && demo_boot(1) == 0 && !demo_calls);
+    memset(nor + 0xE5000u, 0xFF, 0x2000u);               /* CLEAR ALL (both autosave sectors erased): the demo again */
+    as_power_on();
+    as_erases = 0;
+    demo_calls = 0;
+    ok = autosave_boot(1) == 0 && demo_boot(1) == 1 && demo_calls == 1 && ui.msg_t && str_eq(ui.msg, "MOSHPIT DEMO: PLAY");
+    as_run(120000u);
+    bad += check("demo: after CLEAR ALL (no autosave): the DEMO song again, nothing written", ok && !as.writes && !as_erases);
+    return bad;
+}
+
 int main(void)
 {
     int bad = 0, ok;
@@ -725,6 +786,7 @@ int main(void)
                   irq_races == 3u && song.playing && !transport_req && persist_pending && erases == before);
     bad += mig_test();
     bad += autosave_test();
+    bad += demo_test();
     printf("%s\n", bad ? "PERSISTENCE TEST FAILED" : "persistence test passed");
     return bad != 0;
 }
