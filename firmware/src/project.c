@@ -1447,6 +1447,7 @@ static int autosave_boot(int allowed)
 
 /* MOSHPIT: power-on with no autosave at all (a new unit, or after CLEAR ALL), RESTORE LAST ON and a clean boot: the
  * DEMO song (ui_tools.c moshpit_demo), kept as the music now (nothing written until it changes). 1 = loaded */
+static void moshpit_demo(void);    /* (ui_tools.c: before this file in the build; declared for other compilers) */
 static int demo_boot(int allowed)
 {
 #if FELUCCA_FLASH

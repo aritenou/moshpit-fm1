@@ -44,6 +44,7 @@
 #endif
 #define FELUCCA_UAC_MIDI_LAST T_ML
 static void fm1_delay_ms(uint32_t ms) { (void)ms; }
+static uint32_t fm1_ticks(void) { return 0; }   /* (the 1.8.5 bsp's UAC steering clock; not used by the descriptors) */
 #pragma GCC diagnostic ignored "-Wint-to-pointer-cast"   /* SIE register macros (never touched here) */
 #include "../firmware/bsp/chip/usb.c"
 #include "usb_desc_v10.h"

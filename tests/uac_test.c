@@ -37,6 +37,13 @@
 #define FELUCCA_CDC T_CDC
 #define FELUCCA_UAC 1
 static void fm1_delay_ms(uint32_t ms) { (void)ms; }
+/* the 1.8.5 bsp steers the packet pattern on the device's clock (chip/usb.c FELUCCA_UAC_CLOCK: fm1_ticks, the
+ * crystal's count, 544 ticks an I2S frame); here it is the test's time and I2S rate: the frames the device's
+ * crystal has counted */
+static uint64_t now_ns;
+static double fs_dev = 44117.6;                 /* the I2S rate (DAC_TICKS: 24 MHz / 544) */
+static uint32_t uac_ticks(void) { return (uint32_t)(544.0 * fs_dev * (double)now_ns / 1e9); }
+#define FELUCCA_UAC_CLOCK() uac_ticks()
 #pragma GCC diagnostic ignored "-Wint-to-pointer-cast"   /* SIE register macros (never touched here) */
 #include "../firmware/bsp/chip/usb.c"
 
@@ -182,7 +189,6 @@ static void test_descriptors(void)
 /* time in ns. The producer renders HALF_FRAMES frames at FS_DEV, a render taking `rend` ns in
  * HALF_FRAMES / 32 blocks of 32 (the samples count up: L = n, R = ~n, so the order can be checked); the consumer
  * takes one packet per ms. */
-static double fs_dev = 44117.6;                       /* the I2S rate (DAC_TICKS: 24 MHz / 544) */
 #define FS_DEV fs_dev
 static uint32_t prod_n, cons_n, cons_bad, cons_rep, cons_zero, sizes[64], npk;
 static uint32_t last_frame;
@@ -234,7 +240,7 @@ static void take_packet(void)
 
 static void on_prime(void);
 /* run for `ms`; renders take `rend_ns` (or vary with the load when 0); consumer / producer can be paused */
-static uint64_t now_ns, next_half, next_pkt;
+static uint64_t next_half, next_pkt;
 static uint32_t blocks_left;
 static uint64_t next_block, rend_len;
 static uint32_t lcg = 12345;
@@ -308,7 +314,7 @@ static void test_ring(void)
     check(s, (double)sum / npk > 44.05 && (double)sum / npk < 44.2);
     check("  every frame once, in order; no underrun / overrun", cons_bad == 0 && cons_rep == 0 &&
           uac.underruns + uac.overruns == base_p && cons_n - base_n == sum);
-    snprintf(s, sizeof s, "  fill at render start stays %u..%u (band %u..%u)", uac.fill_lo, uac.fill_hi, UA_LO, UA_HI);
+    snprintf(s, sizeof s, "  fill at render start stays %u..%u (band %u..%u)", uac.fill_lo, uac.fill_hi, UA_PRIME, UA_HI);
     check(s, uac.fill_lo >= 46u && uac.fill_hi + HALF_FRAMES <= UA_N);
     memset(sizes, 0, sizeof sizes);
     npk = 0;
@@ -731,6 +737,7 @@ static void test_ring48(void)
     memset(sizes, 0, sizeof sizes);
     npk = 0;
     base_p = uac.underruns + uac.overruns;
+    uac.fill_lo = 0xFFFFFFFFu; uac.fill_hi = 0; uac.adj_up = uac.adj_down = 0;
     run(10000, 0, 1, 1);
     for (i = sum = 0; i < 64u; i++)
         sum += sizes[i] * i;
@@ -740,17 +747,20 @@ static void test_ring48(void)
     check(s, sizes[47] + sizes[48] + sizes[49] == npk && mean > 48.0 && mean < 48.05);
     snprintf(s, sizeof s, "  every frame = the resampled render, in order (%u off); no underrun / overrun", bad48);
     check(s, bad48 == 0 && uac.underruns + uac.overruns == base_p);
-    snprintf(s, sizeof s, "  fill at render start %u..%u (band %u..%u), adj up %u down %u (I2S %.1f Hz: fast)",
-             uac.fill_lo, uac.fill_hi, UA_LO48, UA_HI48, uac.adj_up, uac.adj_down, FS_DEV);
-    check(s, uac.fill_lo >= UA_MAXF && uac.fill_hi + UA_REND48 <= UA_N && uac.adj_up > uac.adj_down);
+    snprintf(s, sizeof s, "  fill at render start %u..%u (band %u..%u), adj up %u down %u (I2S %.1f Hz: nominal 24 MHz / 544)",
+             uac.fill_lo, uac.fill_hi, UA_PRIME48, UA_HI48, uac.adj_up, uac.adj_down, FS_DEV);
+    check(s, uac.fill_lo >= UA_MAXF && uac.fill_hi + UA_REND48 <= UA_N && !uac.adj_up && !uac.adj_down);
     for (i = 0; i < 1000u; i++)
         run(1, REND_MAX, 1, 1);
     snprintf(s, sizeof s, "  1000 packets, %.1f ms renders: no glitch", REND_MAX / 1e6);
     check(s, bad48 == 0 && uac.underruns + uac.overruns == base_p);
 
-    /* a slow I2S clock: the ring drains, packets one frame shorter now and then */
-    fs_dev = 44085.0;
-    uac_stream(1);
+    /* a fast I2S clock (the crystal 1 permille fast: more frames than the host's ms expects): the ring would fill,
+     * packets get one frame longer now and then */
+    fs_dev = 44130.0;   /* +280 ppm of 24 MHz / 544 */
+    uac_rate_set(44100);
+    run(100, 0, 1, 1);
+    uac_rate_set(48000);
     uac.flowing = 1;
     run(1000, 0, 1, 1);
     memset(sizes, 0, sizeof sizes);
@@ -762,9 +772,32 @@ static void test_ring48(void)
     for (i = sum = 0; i < 64u; i++)
         sum += sizes[i] * i;
     mean = (double)sum / npk;
-    snprintf(s, sizeof s, "48 kHz, I2S %.0f Hz (slow): mean %.4f, adj up %u down %u, no glitch", FS_DEV, mean,
+    snprintf(s, sizeof s, "48 kHz, I2S %.0f Hz (fast, +280 ppm): mean %.4f, adj up %u down %u, no glitch", FS_DEV, mean,
              uac.adj_up, uac.adj_down);
-    check(s, mean < 48.0 && mean > 47.95 && uac.adj_down > uac.adj_up && bad48 == 0 &&
+    check(s, mean > 48.02 && mean < 48.05 && uac.adj_up > uac.adj_down && bad48 == 0 &&
+                 uac.underruns + uac.overruns == base_p);
+
+    /* a slow I2S clock: the ring drains, packets one frame shorter now and then */
+    fs_dev = 44115.4;   /* -50 ppm of 24 MHz / 544: inside the ring's cushion for a few seconds */
+    uac_rate_set(44100);
+    run(100, 0, 1, 1);
+    uac_rate_set(48000);
+    uac.flowing = 1;
+    run(1000, 0, 1, 1);
+    memset(sizes, 0, sizeof sizes);
+    npk = 0;
+    bad48 = 0;
+    base_p = uac.underruns + uac.overruns;
+    uac.adj_up = uac.adj_down = 0;
+    run(4000, 0, 1, 1);                                 /* (the bsp's servo detects a drift of some frames: the ring's
+                                                         * cushion holds it for a few seconds, the bsp's own test covers the
+                                                         * 40 s settle) */
+    for (i = sum = 0; i < 64u; i++)
+        sum += sizes[i] * i;
+    mean = (double)sum / npk;
+    snprintf(s, sizeof s, "48 kHz, I2S %.0f Hz (slow, -50 ppm): mean %.4f, adj up %u down %u, no glitch", FS_DEV, mean,
+             uac.adj_up, uac.adj_down);
+    check(s, mean < 48.05 && mean > 47.99 && uac.adj_down > uac.adj_up && bad48 == 0 &&
                  uac.underruns + uac.overruns == base_p);
     fs_dev = 44117.6;
 
