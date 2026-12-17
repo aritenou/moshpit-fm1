@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* Host test of the MIDI input parsers: the running-status parser in
- * firmware/src/midi_uart.c (um_byte) and the USB-MIDI SysEx path of firmware/src/usb.c
- * (sysex_byte frame assembly, ota_wire_send packetising). */
+ * firmware/src/midi_uart.c (um_byte) and the USB-MIDI SysEx path of the bsp's
+ * chip/usb.c (sysex_byte frame assembly into the queue, ota_frame_get / ota_frame_done,
+ * ota_wire_send packetising). */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -46,6 +47,19 @@ static uint32_t drain(uint8_t *out, int *cin_ok)
     return n;
 }
 
+/* the frames queued (sx_made - sx_taken), the oldest one read with ota_frame_get and let go with ota_frame_done:
+ * the bsp's queue (chip/usb.c), several frames may wait */
+static uint32_t frames_wait(void) { return sx_made - sx_taken; }
+static int frame_is(uint32_t len, const uint8_t *want)   /* the oldest waiting frame, then done with it */
+{
+    const uint8_t *p = 0;
+    uint32_t n = 0;
+    int ok = ota_frame_get(&p, &n) && n == len && (!len || !memcmp(p, want, len));
+    if (ok)
+        ota_frame_done();
+    return ok;
+}
+
 static int test_usb_sysex(void)
 {
     static uint8_t msg[700], got[700];
@@ -60,34 +74,35 @@ static int test_usb_sysex(void)
         if (ota_wire_send(msg, n) || drain(got, &cin_ok) != n || memcmp(got, msg, n) || !cin_ok || sx_busy)
             enc_ok = 0;
         feed(got, n);
-        if (n > 2u && (!sx_ready || sx_frame_len != n - 2u || memcmp(sx_frame, msg + 1, n - 2u)))
+        if (n > 2u) {                                  /* F0 F7 alone holds nothing: not queued */
+            if (!frame_is(n - 2u, msg + 1))
+                rt_ok = 0;
+        } else if (frames_wait())
             rt_ok = 0;
-        ota_frame_done();
     }
     bad += check("usb: ota_wire_send packets (CIN 4.. then 5/6/7)", enc_ok);
-    bad += check("usb: received frame == the bytes between F0 and F7", rt_ok);
+    bad += check("usb: received frame == the bytes between F0 and F7", rt_ok && !frames_wait());
 
-    feed((const uint8_t *)"\xF0\x01\x02\xF7", 4);
+    feed((const uint8_t *)"\xF0\x01\x02\xF7", 4);       /* queued, in order */
     feed((const uint8_t *)"\xF0\x03\x04\x05\xF7", 5);
-    bad += check("usb: a frame while one is pending is dropped",
-                 sx_ready && sx_frame_len == 2u && sx_frame[0] == 1 && sx_frame[1] == 2);
-    ota_frame_done();
+    bad += check("usb: frames queue while one waits (in order)",
+                 frames_wait() == 2u && frame_is(2u, (const uint8_t *)"\x01\x02") &&
+                 frame_is(3u, (const uint8_t *)"\x03\x04\x05") && !frames_wait());
     feed((const uint8_t *)"\xF0\x11\x12", 3);           /* cut off by the next F0 */
     feed((const uint8_t *)"\xF0\x21\xF7", 3);
     bad += check("usb: a truncated frame is replaced by the next one",
-                 sx_ready && sx_frame_len == 1u && sx_frame[0] == 0x21);
-    ota_frame_done();
+                 frames_wait() == 1u && frame_is(1u, (const uint8_t *)"\x21") && !frames_wait());
     msg[0] = 0xF0;
     memset(msg + 1, 0x55, sizeof msg - 2u);
     msg[sizeof msg - 1u] = 0xF7;
     feed(msg, sizeof msg);
-    bad += check("usb: an oversized frame (698 B) is not taken", !sx_ready);
+    bad += check("usb: an oversized frame (698 B) is not taken", !frames_wait());
     feed((const uint8_t *)"\xF0\x22\x24\x35\x7D\xF7", 6);
-    bad += check("usb: soft key -> uboot_req, not a frame", usb.uboot_req && !sx_ready);
+    bad += check("usb: soft key -> uboot_req, not a frame", usb.uboot_req && !frames_wait());
     feed((const uint8_t *)"\xF0\x22\x24\x35\x7F\xF7", 6);
-    bad += check("usb: upgrade key -> ota_req, not a frame", usb.ota_req && !sx_ready);
+    bad += check("usb: upgrade key -> ota_req, not a frame", usb.ota_req && !frames_wait());
     feed((const uint8_t *)"\x22\x24\xF7", 3);           /* no F0: ignored */
-    bad += check("usb: bytes outside F0..F7 are ignored", !sx_ready);
+    bad += check("usb: bytes outside F0..F7 are ignored", !frames_wait());
 
     so_w = so_r + SXQ;                                  /* ring full ... */
     usb.config = 0;                                     /* ... and the host gone */
