@@ -1101,7 +1101,7 @@ is told: no list of settings is fixed in the editor. INFO advertises `4E 01 coun
   ABOUT).
   For a kind it does not know, an editor cannot find the tab (it does not know that kind's bytes).
 
-This firmware (count 33; MOSHPIT adds GLUE, id 33: 34, or 33 in a FELUCCA_CPU2=0 build; tabs 0 DISPLAY, 1 CONTROL, 2 AUDIO, 3 MIDI, 4 SYSTEM (1.2; before: 3 SYSTEM); 1.0.5 had the
+This firmware (count 33; MOSHPIT adds GLUE, id 33, and PALM MUTE, id 34: 35, or 34 in a FELUCCA_CPU2=0 build; tabs 0 DISPLAY, 1 CONTROL, 2 AUDIO, 3 MIDI, 4 SYSTEM (1.2; before: 3 SYSTEM); 1.0.5 had the
 first 12, 1.1 the first 15, 1.2 before SCALE LEDS the first 16, before SCREEN OFF the first 17, 1.1.5 the first 18, 1.2
 before MIDI IN the first 21, 1.2 the first 23, 1.3 / 1.4 the first 24, 1.5 / 1.5.1 the first 25, 1.5.5 .. 1.6 the first
 32; a FELUCCA_CPU2=0 build of 1.6.1 too):
@@ -1142,8 +1142,9 @@ before MIDI IN the first 21, 1.2 the first 23, 1.3 / 1.4 the first 24, 1.5 / 1.5
 | 31 | 31 | SCREEN WAKE | 0 | 0 +MIDI, 1 PANEL (1.5.5) | +MIDI | 3 MIDI |
 | 32 | 32 | 2ND CORE | 0 | 0 OFF, 1 ON (BETA) (1.6.1, Discussion #141: the second core renders some of the parts; from the next power-on) | OFF | 4 SYSTEM |
 | 33 | 33 | GLUE | 0 | 0 OFF, 1 ON (MOSHPIT: a 2:1 bus compressor above -14 dBFS, +3 dB, before the limiter; OFF leaves every sound as before) | OFF | 2 AUDIO |
+| 34 | 34 | PALM MUTE | 0 | 0 OFF, 1 ON (MOSHPIT: on tracks with the AMP insert, notes below velocity 112 are short and dark; accents ring) | OFF | 2 AUDIO |
 
-The device's AUDIO tab shows SPEAKER EQ, USB LEVEL, GLUE (MOSHPIT), CLICK, CLICK LEVEL, COUNT-IN and (1.2) TUNE (index 9,
+The device's AUDIO tab shows SPEAKER EQ, USB LEVEL, GLUE, PALM MUTE (MOSHPIT), CLICK, CLICK LEVEL, COUNT-IN and (1.2) TUNE (index 9,
 10, 33, 12, 13, 14, 22).
 CLICK: the metronome while the transport runs: OFF, REC (while a track is armed), ON (always); CLICK LEVEL its
 level; COUNT-IN: PLAY from stop with a track armed counts in that many bars first (internal clock only). The click

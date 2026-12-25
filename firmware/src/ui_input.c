@@ -1565,6 +1565,7 @@ static void ui_input(void)
     fx_map_sync();                                      /* (the FX layer's key map: ui_layer.c, a settings load too) */
     fx_usb_fixed = (ui_prefs & PREF_USB_FIXED) != 0u;   /* (MENU > USB LEVEL: fx.c, audio.c) */
     fx_glue = (ui_idle >> 1) & 1u;                      /* (MOSHPIT: MENU > AUDIO > GLUE: fx.c) */
+    fx_palm = (ui_idle >> 2) & 1u;                      /* (MOSHPIT: MENU > AUDIO > PALM MUTE: voice.c) */
     scope_mix = (ui_prefs2 & (PREF_SCOPE_MIX >> 16)) != 0u;   /* (MENU > SCOPE: fx.c, audio.c) */
     rp_apply();                                         /* (MENU > CLICK, CLICK LEVEL, COUNT-IN: click.c, seq.c) */
     if (!ui.menu)

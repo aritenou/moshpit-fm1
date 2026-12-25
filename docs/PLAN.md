@@ -56,7 +56,7 @@ marked `MOSHPIT` in the source, and covered by the existing tests.
 - [x] **Riff preset bank**: ANALOG CHUG, METAL LEAD, DJENT, DOOM, TREMOLO and TRIO GROWL BASS, each with AMP on its
   INSERT (`preset_t.ins`, appended). Felucca-Engines is vendored in `firmware/engines` (MIT) to carry them.
 - [x] FM6 **FM GROWL**: FM BASS's patch driven hard into AMP (MIDI program 8; FM6's bank moves to 9..).
-- **Palm mute on velocity/accent**: accented steps open; unaccented steps get a shorter decay and a lower cutoff
+- [x] (v0.3, MENU > AUDIO > PALM MUTE) **Palm mute on velocity/accent**: accented steps open; unaccented steps get a shorter decay and a lower cutoff
   (a per-track switch, implemented through the modulation matrix's velocity source if possible, else a new MOD
   destination).
 - **Drop tunings**: global TUNE already exists; add a quick "DROP" transpose in the SCL layer (−2, −5, −7 semitones)
@@ -68,7 +68,7 @@ marked `MOSHPIT` in the source, and covered by the existing tests.
   and SLICER tests sweep 300. (The metal stress test runs at 240, and at 300 for ANALOG + AMP x4.)
 - [x] **Metal beat library** on SEQ TOOLS > BEAT (each press the next): BASIC, BLAST, HAMMER BLAST, SKANK, D-BEAT,
   GALLOP, DOUBLE BASS, BREAKDOWN, RIFF KICK (the kick on the first riff track's notes and accents).
-- Fills: a tom-roll and a snare-roll generator on FILL.
+- [x] (v0.3) Fills: TOM FILL and SNARE ROLL in the BEAT library.
 
 ### Phase 4 — mix and performance
 - [x] **KICK DUCK**: every kick of a DRUM track takes 4 dB off the AMP tracks, back over ~60 ms.

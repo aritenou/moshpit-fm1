@@ -7,7 +7,7 @@ It is a fork of [Felucca](https://github.com/hugelton/Felucca) v1.8.6 by Leo Kur
 a mature multi-engine, 4-track firmware for the FM-1. Everything Felucca does, Moshpit does; Moshpit adds the metal.
 Felucca's own README is in [docs/FELUCCA_README.md](docs/FELUCCA_README.md).
 
-**Status: v0.2 released, not yet tested on hardware.** Every build passes Felucca's host tests and the community tests
+**Status: v0.3 in review (v0.2 is the latest release); neither has been tested on hardware.** Every build passes Felucca's host tests and the community tests
 (Adafruit's flasher rules, m-bootloader's package reader, the fm1-emu emulator on both flash chips, a metal stress test
 at 240 and 300 BPM) and the browser emulator. The plan and the known limits: [docs/PLAN.md](docs/PLAN.md).
 
@@ -19,23 +19,24 @@ at 240 and 300 BPM) and the browser emulator. The plan and the known limits: [do
 | **KICK DUCK** | automatic on AMP tracks | Every kick of a DRUM track dips the AMP tracks ~3–4 dB for ~60 ms, so the kick cuts through |
 | **Riff presets** | PRESETS | ANALOG `CHUG`, `METAL LEAD`, `DJENT`, `DOOM`, `TREMOLO`; TRIO `GROWL BASS`; FM6 `FM GROWL` — each loads with AMP |
 | **METAL drum kit** | DRUM preset `METAL KIT` | Clicky kick, cracking snare, tight hats, floor tom, crash on the BELL lane |
-| **Beat library** | drum track: hold SEQ, press E4 again and again | BASIC, BLAST, HAMMER BLAST, SKANK, D-BEAT, GALLOP, DOUBLE BASS, BREAKDOWN, RIFF KICK (the kick follows the riff track) |
+| **Beat library** | drum track: hold SEQ, press E4 again and again | BASIC, BLAST, HAMMER BLAST, SKANK, D-BEAT, GALLOP, DOUBLE BASS, BREAKDOWN, RIFF KICK (the kick follows the riff track), TOM FILL, SNARE ROLL (last beat of LEN) |
 | **300 BPM** | SELECT | Tempo 40–300; external MIDI clock up to 300 |
 | **Scales and chords** | hold SCL | Scales `PHDOM` (Phrygian dominant), `HUNG` (Hungarian minor); chord `TRIT` (root, b5, octave) |
 | **FX layer** | hold FX + key | `KILL` (F5, everything cut while held), `DIVE` (G5, whammy dive), `BREAKDOWN` (assignable: half time, band muffled, drums full) |
+| **PALM MUTE** | MENU → AUDIO → PALM MUTE | On AMP tracks, notes below velocity 112 are short and dark, accented ones ring open; OFF by default |
 | **GLUE** | MENU → AUDIO → GLUE | Bus compressor before the limiter (2:1 above −14 dBFS, +3 dB); OFF by default |
 | **DEMO song** | first power-on | A new unit starts with a song ready for PLAY: CHUG riff, GROWL BASS, METAL LEAD, METAL KIT gallop, 170 BPM |
 | **Look** | MENU → COLOR | `BLOOD` theme; MOSHPIT startup screen and ABOUT page; own identity `FM-1_6xx` |
 
 ## Install
 
-Download `moshpit-0.2.fwsc` and `SHA256SUMS` from [Releases](https://github.com/aritenou/moshpit-fm1/releases) and
+Download `moshpit-0.3.fwsc` and `SHA256SUMS` from [Releases](https://github.com/aritenou/moshpit-fm1/releases) and
 check them (`sha256sum -c SHA256SUMS`). Install with the command-line installer in this repo (needs
 `pip3 install mido python-rtmidi`):
 
 ```
 python3 tools/fm1_install.py --info                 # the FM-1 connected, its identity now
-python3 tools/fm1_install.py moshpit-0.2.fwsc       # install; it restarts and should report FM-1_602
+python3 tools/fm1_install.py moshpit-0.3.fwsc       # install; it restarts and should report FM-1_603
 ```
 
 M-VAVE's own web updater refuses community firmware. Before installing anything, download M-VAVE's stock firmware
