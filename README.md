@@ -3,7 +3,7 @@
 Moshpit turns the M-VAVE FM-1 into a pocket metal groovebox: a high-gain amp on every track, a metal drum kit, riff
 presets, blast beats, gallops and breakdowns at up to 300 BPM, and performance keys for stops and whammy dives.
 
-It is a fork of [Felucca](https://github.com/hugelton/Felucca) v1.8.5 by Leo Kuroshita / Hügelton Instruments (GPL-3.0-only),
+It is a fork of [Felucca](https://github.com/hugelton/Felucca) v1.8.6 by Leo Kuroshita / Hügelton Instruments (GPL-3.0-only),
 a mature multi-engine, 4-track firmware for the FM-1. Everything Felucca does, Moshpit does; Moshpit adds the metal.
 Felucca's own README is in [docs/FELUCCA_README.md](docs/FELUCCA_README.md).
 
