@@ -757,6 +757,8 @@ static inline uint32_t ins_bits_sh(int32_t a) { return 15u - (uint32_t)(clamp(a,
 #define AMP_DUCK_REL 25u
 #define AMP_HS(s) ((s)->px[3])         /* the coupling between the stages, Q8 */
 #define AMP_LP3(s) ((s)->py[0])        /* the cab's third low-pass */
+#define AMP_PLP(s) ((s)->py[1])        /* PALM MUTE's low-pass in front of the clipping */
+#define AMP_PALM_K 8400                /* .. ~900 Hz, Q16 (open: 65536, the signal as it is) */
 #define AMP_K3 22800u                   /* the cab's fixed third pole, Q16 (~7 kHz: the fizz off, as a 12" speaker) */
 #define AMP_PA 25760u                   /* the grind band: one-poles at ~3.5 kHz and ~700 Hz, Q16; their */
 #define AMP_PB 6220u                    /* difference x 1/2 added: the bite of the upper mids */                /* per sample, Q16 of the gain taken: 65536 / 2646 (60 ms) */
@@ -768,6 +770,7 @@ static __attribute__((noinline)) void ins_amp(ins_t *s, const track_t *t, int32_
     int32_t hp = s->hp, lp1 = s->lp1, lp2 = s->lp2, sa = s->sa, sb = s->sb, dc = s->dc, w = s->w;
     int32_t hs = AMP_HS(s), lp3 = AMP_LP3(s);
     int32_t d0 = AMP_DUCK_NOW(s), d1, dstep;
+    int32_t plp = AMP_PLP(s), pk = fx_palm && palm_trk[(uint32_t)(t - trk) % NPART] ? AMP_PALM_K : 65536;
     if (!amp_ready)
         amp_build();
     if (!AMP_KINIT(s)) {
@@ -791,6 +794,8 @@ static __attribute__((noinline)) void ins_amp(ins_t *s, const track_t *t, int32_
         w += clamp(tw - w, -SL_SLOPE, SL_SLOPE);
         hp += ((x << 8) - hp) >> 4;                     /* the tight low cut in front (Q8), ~440 Hz */
         v = clamp(x - (hp >> 8), -65535, 65535);        /* (past it stage 1 is flat at any GAIN: 32 bits below) */
+        plp += (int32_t)(((int64_t)(v - plp) * pk) >> 16);   /* PALM MUTE: darker (open: plp = v) */
+        v = plp;
         v = clamp(((v >> 3) * g) >> 9, -32767, 32767);  /* stage 1 */
         hs += ((v << 8) - hs) >> 6;                     /* the coupling between the stages (Q8), ~110 Hz */
         y = amp_curve((v - (hs >> 8)) * 3) << 4;        /* stages 2 and 3 (one table; x16 as ins_drive) */
@@ -814,6 +819,7 @@ static __attribute__((noinline)) void ins_amp(ins_t *s, const track_t *t, int32_
     }
     AMP_DUCK_NOW(s) = d1;
     AMP_HS(s) = hs, AMP_LP3(s) = lp3;
+    AMP_PLP(s) = plp;
     s->hp = hp, s->lp1 = lp1, s->lp2 = lp2, s->sa = sa, s->sb = sb, s->dc = dc, s->w = w;
 }
 

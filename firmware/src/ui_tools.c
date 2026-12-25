@@ -18,7 +18,7 @@ enum { TL_CLEAR, TL_REV, TL_LEFT, TL_RIGHT, TL_RANDOM, TL_COOK, TL_BEAT, TL_EUCL
 /* MOSHPIT: BEAT's library. Each press of BEAT (while SEQ TOOLS is open) writes the next one; the layer opening starts
  * at BASIC again. 16 steps a bar of 16ths, repeated over LEN; a mask bit k = step k (of each 16). Lanes as DRUM's
  * (drum_voice.c DV_*): METAL KIT has its floor tom on TOM and its crash on BELL */
-typedef struct { const char *name; uint16_t kick, snare, hatc, hato, tom, crash, acc; uint8_t follow; } tl_beat_t;
+typedef struct { const char *name; uint16_t kick, snare, hatc, hato, tom, crash, acc; uint8_t follow, fill; } tl_beat_t;
 static const tl_beat_t TL_BEATS[] = {
     {"BASIC BEAT", 0x1111, 0x1010, 0x5555, 0, 0, 0, 0},                 /* four on the floor, backbeat, 8th hats */
     {"BLAST BEAT", 0x5555, 0xAAAA, 0x5555, 0, 0, 0x0001, 0x1111},         /* traditional: kick and snare alternate */
@@ -29,6 +29,8 @@ static const tl_beat_t TL_BEATS[] = {
     {"DOUBLE BASS", 0xFFFF, 0x1010, 0x1111, 0, 0, 0x0001, 0x1111},        /* 16ths on the kick */
     {"BREAKDOWN", 0x0CCD, 0x0100, 0, 0x1111, 0x8000, 0x0101, 0x0101},     /* half time: chugs, snare on 3, floor tom */
     {"RIFF KICK", 0, 0x0100, 0x1111, 0, 0, 0x0001, 0x0100, 1},            /* the kick on the riff's notes (djent) */
+    {"TOM FILL", 0xDDDD, 0x1010, 0x1111, 0, 0, 0x0001, 0x1010, 0, 1},     /* GALLOP, the last beat of LEN a tom roll */
+    {"SNARE ROLL", 0x5555, 0xAAAA, 0x5555, 0, 0, 0x0001, 0x1111, 0, 2},   /* BLAST, the last beat a snare roll */
 };
 static uint8_t tl_beat_k;                                /* the next BEAT (from 0 when the layer opens) */
 
@@ -640,6 +642,14 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
             const uint16_t m[6] = {bt->kick, bt->snare, bt->hatc, bt->hato, bt->tom, bt->crash};
             uint32_t k, bit = 1u << (i % 16u);
             step_clear(&t->step[i]);
+            if (bt->fill && len >= 8u && i + 4u >= len) {   /* the fill: the pattern's last beat */
+                grid_hit(t, i, bt->fill == 1u ? DV_TOM : DV_SNARE, 1);
+                if (i + 4u == len)
+                    grid_hit(t, i, DV_KICK, 1);
+                if (i + 2u >= len)
+                    grid_acc(t, i, bt->fill == 1u ? DV_TOM : DV_SNARE, 1);
+                continue;
+            }
             if (riff) {                                 /* the riff's note steps (its LEN repeated), its accents */
                 const step_t *rs = &riff->step[i % tl_len(riff)];
                 if (tl_gate(rs)) {

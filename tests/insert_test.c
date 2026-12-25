@@ -814,8 +814,127 @@ static void test_demo_song(const char *dir)
        ok && notes > 30u && e > 32768.0 * 0.0316 && pk < 32767.0);
 }
 
+/* MOSHPIT PALM MUTE (MENU > AUDIO): on an AMP track a note below 112 dies away at once; an accent rings; OFF, or
+ * without AMP, as before. Returns the level 0.25 .. 0.35 s after the note, dB re full scale */
+static double palm_run(int on, uint32_t vel, uint32_t preset)
+{
+    uint32_t b, i, from = (uint32_t)FS / 4u / CTL, to = (uint32_t)FS * 7u / 20u / CTL;
+    double e = 0;
+    fresh(0, preset);
+    fx_palm = (uint8_t)on;
+    trk_note_on(&trk[0], 40, vel);
+    for (b = 0; b < to; b++) {
+        mixb(1);
+        if (b >= from)
+            for (i = 0; i < CTL; i++)
+                e += (double)out_buf[2u * i] * out_buf[2u * i];
+    }
+    trk_note_off(&trk[0], 40);
+    fx_palm = 0;
+    return 10 * log10(e / ((to - from) * CTL) / (32768.0 * 32768.0) + 1e-12);
+}
+static void test_palm_unison(void)
+{
+    uint32_t i, open = 1, muted = 1, drum = 1;
+    fresh(0, preset_by_name(0, "CHUG"));
+    trk[0].p[P_VOICE] = V_UNISON;
+    fx_palm = 1;
+    trk_note_on(&trk[0], 40, 127);
+    for (i = 0; i < NVOICE; i++)
+        if (trk[0].v[i].gate)
+            open &= !palm_v[0][i];
+    trk_note_off(&trk[0], 40);
+    trk_note_on(&trk[0], 40, 96);
+    for (i = 0; i < NVOICE; i++)
+        if (trk[0].v[i].gate)
+            muted &= palm_v[0][i];
+    fresh(0, 0);
+    host_preset(&trk[3], ENGI_DRUM, preset_by_name(ENGI_DRUM, "METAL KIT"));
+    trk[3].p[P_ITYPE] = IT_AMP;
+    mixb(8);
+    trk_note_on(&trk[3], 38, 96);
+    for (i = 0; i < NVOICE; i++)
+        if (trk[3].v[i].gate)
+            drum &= !palm_v[3][i];
+    fx_palm = 0;
+    ck("PALM MUTE: a UNISON accent stays open and a soft note is muted; a DRUM track on AMP is never muted",
+       open && muted && drum);
+}
+static void test_palm_mute(void)
+{
+    uint32_t chug = preset_by_name(0, "CHUG"), saw = 0;
+    double off = palm_run(0, 96, chug), muted = palm_run(1, 96, chug), acc = palm_run(1, 127, chug),
+           acc_off = palm_run(0, 127, chug), dry_off = palm_run(0, 96, saw), dry_on = palm_run(1, 96, saw);
+    printf("insert:   PALM MUTE at 0.25 s: off %.1f, muted %.1f, accent %.1f (off %.1f); no AMP %.1f / %.1f dBFS\n", off,
+           muted, acc, acc_off, dry_off, dry_on);
+    ck("PALM MUTE: a soft note on AMP is 20 dB down after 0.25 s; accents and tracks without AMP as before",
+       off - muted > 20.0 && fabs(acc - acc_off) < 1.0 && fabs(dry_on - dry_off) < 0.1);
+}
+
+/* MOSHPIT: only a kick that is heard ducks; the METAL kit's unaccented hits vary; BEAT's two fills */
+static uint32_t drum_vel_of(track_t *t, uint32_t note)
+{
+    uint32_t i, best = 0, age = 0;
+    for (i = 0; i < NVOICE; i++)
+        if (t->v[i].active && t->v[i].note == note && t->v[i].age >= age)
+            age = t->v[i].age, best = t->v[i].vel;
+    return best;
+}
+static void test_drums_moshpit(void)
+{
+    track_t *t = &trk[3];
+    uint32_t k0, i, lo = 127, hi = 0, acc_ok = 1, p, fills = 0;
+    int ok;
+    fresh(0, 0);
+    host_preset(t, ENGI_DRUM, preset_by_name(ENGI_DRUM, "METAL KIT"));
+    mixb(8);
+    k0 = drum_kicks;
+    trk_note_on(t, 36, 96);
+    ok = drum_kicks == k0 + 1u;
+    drum_mute[3] = 1u << DV_KICK;
+    trk_note_on(t, 36, 96);
+    drum_mute[3] = 0;
+    drum_quiet = 1u << 3;
+    trk_note_on(t, 36, 96);
+    drum_quiet = 0;
+    p = (uint32_t)t->p[P_LEVEL];
+    t->p[P_LEVEL] = 0;
+    trk_note_on(t, 36, 96);
+    t->p[P_LEVEL] = (int16_t)p;
+    ck("KICK DUCK: a heard kick counts; a muted lane, a muted track and LEVEL 0 do not", ok && drum_kicks == k0 + 1u);
+    for (i = 0; i < 64u; i++) {
+        uint32_t v;
+        trk_note_on(t, 38, 96);
+        v = drum_vel_of(t, 38);
+        lo = v < lo ? v : lo;
+        hi = v > hi ? v : hi;
+        trk_note_on(t, 38, 127);
+        acc_ok &= drum_vel_of(t, 38) == 127u;
+    }
+    printf("insert:   METAL hits at velocity 96: %u .. %u\n", (unsigned)lo, (unsigned)hi);
+    ck("METAL: unaccented hits vary within 81 .. 96, accents stay at 127", lo >= 81u && hi <= 96u && lo < hi && acc_ok);
+    t->p[P_SLEN] = 32;
+    for (p = 0; p < NELEM(TL_BEATS); p++) {
+        uint32_t lane, hits = 0, body = 0;
+        if (!TL_BEATS[p].fill)
+            continue;
+        tl_beat_k = (uint8_t)p;
+        tl_do(t, TL_BEAT, 0);
+        lane = TL_BEATS[p].fill == 1u ? DV_TOM : DV_SNARE;
+        for (i = 28; i < 32u; i++)
+            hits += tl_lane(&t->step[i], lane);
+        for (i = 12; i < 16u; i++)
+            body += tl_lane(&t->step[i], DV_TOM);
+        fills += hits == 4u && !body;
+    }
+    ck("BEAT: TOM FILL and SNARE ROLL fill only the last beat of LEN", fills == 2u);
+}
+
 int main(int argc, char **argv)
 {
+    test_palm_mute();
+    test_palm_unison();
+    test_drums_moshpit();
     test_amp_table();
     test_preset_amp();
     test_kick_duck();

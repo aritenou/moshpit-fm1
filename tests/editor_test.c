@@ -11,9 +11,9 @@ static unsigned char host_samples[3][0x14000];
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
-#define MENU_N (33u + FELUCCA_CPU2)                  /* 1.6.1 (core.h FELUCCA_CPU2, the default): 2ND CORE, id 32; MOSHPIT GLUE, id 33 */
+#define MENU_N (34u + FELUCCA_CPU2)                  /* 1.6.1 (core.h FELUCCA_CPU2, the default): 2ND CORE, id 32; MOSHPIT GLUE 33, PALM MUTE 34 */
 #define ED_ID(i) (!FELUCCA_CPU2 && (i) >= 32u ? (i) + 1u : (i))   /* index -> id (FELUCCA_CPU2=0: no 32, GLUE at index 32) */
-#define ED_UNKNOWN 34u                               /* the first id no setting has */
+#define ED_UNKNOWN 35u                               /* the first id no setting has */
 
 static uint32_t host_progress = 1, host_erases, host_writes;
 static uint8_t host_wire[4096];
@@ -83,9 +83,7 @@ static void reset(void)
     memset(proj_slot, 0, sizeof proj_slot); memset(up_bank, 0, sizeof up_bank);
     memset(&um, 0, sizeof um); memset(usr_nz, 0, sizeof usr_nz);
     host_progress = 1; host_erases = host_writes = host_wire_n = 0;
-    transport_req = panic_req = 0;
-    sx_made = sx_taken = sx_epoch = sx_ep = sx_busy = sx_collect = 0;   /* (the 1.8.5 bsp's frame queue) */
-    sx_r = sx_at = sx_top = sx_w = sx_pos = 0; sx_from0 = sx_moved = 0;
+    transport_req = panic_req = 0; sx_made = sx_taken = sx_r = sx_w = 0; sx_collect = sx_busy = 0;
     so_r = so_w = mi_r = mi_w = 0; midi_in_overflow = 0; usb.config = 1;
     for (i = 0; i < G_COUNT; i++) song.g[i] = GP[i].def;
     for (t = 0; t < NTRK; t++) {
@@ -96,7 +94,7 @@ static void reset(void)
 static uint32_t request(uint32_t cmd, const uint8_t *a, uint32_t n)
 {
     uint32_t i;
-    host_wire_n = 0;                                    /* (ed_service takes and frees the frame, 1.8.5 bsp) */
+    host_wire_n = 0; if (sx_made != sx_taken) ota_frame_done();   /* (none waits after a served frame) */
     sysex_byte(0xF0); sysex_byte(ED_HDR0); sysex_byte(ED_HDR1); sysex_byte(ED_HDR2); sysex_byte((uint8_t)cmd);
     for (i = 0; i < n; i++) sysex_byte(a[i]);
     sysex_byte(0xF7); ed_service(); host_drain();
@@ -843,19 +841,17 @@ static int usb_burst(void)
     usb_feed(u, usb_frame(f, n, u)); host_wire_n = 0; ed_service(); host_drain();
     bad += check("abort through ep1_take", wire_frames(ED_BACKUP_PUT, &x) == 1u && !x[2] && !ed_bk_put);
 
-    /* two frames back to back, before the reply: the second is dropped whole, the first answered intact */
+    /* two frames back to back, before the reply: both queued (felucca-bsp's SysEx queue), taken in order */
     n = put_frame(f, 0, 0, 0);
     usb_feed(u, usb_frame(f, n, u)); host_wire_n = 0; ed_service(); host_drain();
     k = usb_frame(f, put_frame(f, 1, 0, 256), u2);
     k += usb_frame(f, put_frame(f, 1, 256, 256), u2 + k);
     usb_feed(u2, k);
-    host_wire_n = 0; ed_service(); ed_service(); host_drain();
-    bad += check("pipelined: the 1.8.5 bsp queues both frames; the editor takes them in order",
-                 wire_frames(ED_BACKUP_PUT, &x) == 2u && !x[2] && ed_bk_pos == 512u && sx_made == sx_taken);
-    n = put_frame(f, 1, 512, 256);
-    usb_feed(u, usb_frame(f, n, u)); host_wire_n = 0; ed_service(); host_drain();
-    bad += check("... so the next piece is taken (rc 0, offset 512)",
-                 wire_frames(ED_BACKUP_PUT, &x) == 1u && !x[2] && ed_bk_pos == 768u);
+    host_wire_n = 0; ed_service(); host_drain();
+    ok = wire_frames(ED_BACKUP_PUT, &x) == 1u && !x[2] && ed_bk_pos == 256u && sx_made != sx_taken;
+    host_wire_n = 0; ed_service(); host_drain();
+    bad += check("pipelined: the second piece waits, then is taken in order",
+                 ok && wire_frames(ED_BACKUP_PUT, &x) == 1u && !x[2] && ed_bk_pos == 512u && sx_made == sx_taken);
     request(ED_BACKUP_PUT, (const uint8_t[]){3, 2}, 2);
     return bad;
 }
@@ -900,7 +896,7 @@ static uint32_t menu_set(uint32_t id, int32_t v)            /* -> rc; host_wire[
 #define TCH_NAMES "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,OMNI,OFF"
 static int menu_protocol(void)
 {
-    static const char *const WANT[34][2] = {
+    static const char *const WANT[35][2] = {
         {"COLOR", 0}, {"STYLE", "FLAT,LINE"}, {"LARGE", "OFF,ON"}, {"ANIM", "ON,OFF,IDLE"}, {"LEDS", "OFF,DIM LO,DIM HI,INV,INV LO,INV HI"},
         {"HOLD", "0.3 s,0.4 s,0.5 s,0.6 s"}, {"KNOB ACCEL", "OFF,ON"}, {"FX LATCH", "OFF,ON"}, {"BPM LOCK", "OFF,ON"},
         {"SPEAKER EQ", "FLAT,LOWCUT,BASS+"}, {"USB LEVEL", "MASTER,FIXED"}, {"USB SERIAL", "ON,OFF"},
@@ -915,9 +911,10 @@ static int menu_protocol(void)
         {"T1 CHANNEL", TCH_NAMES}, {"T2 CHANNEL", TCH_NAMES}, {"T3 CHANNEL", TCH_NAMES}, {"T4 CHANNEL", TCH_NAMES},   /* (1.5.5) */
         {"AUTO SELECT", "OFF,ON"}, {"SCREEN WAKE", "+MIDI,PANEL"},                                   /* (1.5.5) */
         {"2ND CORE", "OFF,ON (BETA)"},                                                            /* (1.6.1; OFF the default) */
-        {"GLUE", "OFF,ON"}};                                                                      /* (MOSHPIT; OFF the default) */
-    static const int32_t DEF[34] = {-1, 0, 0, 0, 2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 0, 0, 0, 0};   /* (COLOR: the default palette) */
-    static const uint8_t TAB[34] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 4, 2, 2, 2, 4, 1, 0, 0, 1, 1, 3, 2, 0, 4, 1, 3, 3, 3, 3, 3, 3, 4, 2};   /* DISPLAY CONTROL AUDIO
+        {"GLUE", "OFF,ON"},
+        {"PALM MUTE", "OFF,ON"}};                                                                      /* (MOSHPIT; OFF the default) */
+    static const int32_t DEF[35] = {-1, 0, 0, 0, 2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 0, 0, 0, 0, 0};   /* (COLOR: the default palette) */
+    static const uint8_t TAB[35] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 4, 2, 2, 2, 4, 1, 0, 0, 1, 1, 3, 2, 0, 4, 1, 3, 3, 3, 3, 3, 3, 4, 2, 2};   /* DISPLAY CONTROL AUDIO
                                                                                                          * MIDI SYSTEM (1.2) */
     static const char *const TABN[5] = {"DISPLAY", "CONTROL", "AUDIO", "MIDI", "SYSTEM"};
     int bad = 0, ok = 1;
@@ -992,6 +989,7 @@ static int menu_protocol(void)
     ok &= menu_set(9, 2) == 3 && settings.lowcut == 2u && fx_lowcut == 2u;
     ok &= menu_set(10, 1) == 3 && (ui_prefs & PREF_USB_FIXED) && fx_usb_fixed;
     ok &= menu_set(33, 1) == 3 && fx_glue && (ui_idle & 2u) && menu_set(33, 0) == 3 && !fx_glue && !(ui_idle & 2u);   /* MOSHPIT GLUE */
+    ok &= menu_set(34, 1) == 3 && fx_palm && (ui_idle & 4u) && menu_set(34, 0) == 3 && !fx_palm && !(ui_idle & 4u);   /* MOSHPIT PALM MUTE */
     ok &= menu_set(12, 1) == 3 && click_mode == CLICK_REC && menu_set(12, 2) == 3 && click_mode == CLICK_ON;
     ok &= menu_set(13, 0) == 3 && click_lvl == 0u;
     ok &= menu_set(14, 2) == 3 && cin_bars == 2u;
@@ -1020,7 +1018,7 @@ static int menu_protocol(void)
     ok &= menu_set(32, 1) == 1 && ui_prefs2 == 0x3Fu;   /* (no 2ND CORE in a FELUCCA_CPU2=0 build: an unknown id, nothing set) */
 #endif
     for (i = 0; i < MENU_N; i++) {                         /* MENU_DESC reads them back */
-        static const int32_t SET[34] = {2, 1, 1, 1, 1, 3, 1, 1, 1, 2, 1, 0, 2, 0, 2, 1, 1, 2, 1, 1, 1, 2, -13, 1, 1, 1, 9, 16, 17, 0, 1, 1, 1, 0};
+        static const int32_t SET[35] = {2, 1, 1, 1, 1, 3, 1, 1, 1, 2, 1, 0, 2, 0, 2, 1, 1, 2, 1, 1, 1, 2, -13, 1, 1, 1, 9, 16, 17, 0, 1, 1, 1, 0, 0};
         menu_desc(i, &it);
         ok &= it.value == SET[ED_ID(i)];
     }

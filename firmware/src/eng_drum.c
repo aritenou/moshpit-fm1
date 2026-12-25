@@ -211,6 +211,26 @@ static voice_t *drum_reuse(track_t *t, uint32_t note)
 
 /* MOSHPIT: kicks played since power-on (any DRUM track): fx.c ins_amp ducks AMP's tracks under each (KICK DUCK) */
 static volatile uint32_t drum_kicks;
+/* MOSHPIT: the parts the FX layer has muted (perform.c, bit k = track k): their kicks are not heard and do not duck */
+static volatile uint8_t drum_quiet;
+/* MOSHPIT: a kick on this lane can be heard (not a muted lane, the track not at LEVEL 0 or muted by the FX layer) */
+static int drum_kick_heard(const track_t *t)
+{
+    uint32_t k = (uint32_t)(t - trk) % NPART;
+    return !((drum_mute[k] >> DV_KICK) & 1u) && !((drum_quiet >> k) & 1u) && t->p[P_LEVEL] > 0;
+}
+/* MOSHPIT: the METAL kit's unaccented hits vary a little in strength (velocity minus 0..15, under 1 dB), so blasts and
+ * double bass do not sound stamped out. Its own generator: rng() and everything that reads it stay as they were */
+static uint32_t drum_hum = 0x2F6E2B1u;
+static uint32_t drum_humanize(uint32_t vel)
+{
+    uint32_t r;
+    drum_hum ^= drum_hum << 13;
+    drum_hum ^= drum_hum >> 17;
+    drum_hum ^= drum_hum << 5;
+    r = drum_hum >> 28;
+    return vel >= 120u || vel <= r ? vel : vel - r;   /* (accents, 120 up, as written) */
+}
 static void drum_note_on(track_t *t, voice_t *v)
 {
     drum_lane_t *K = drum_kit_of(t), *L;
@@ -232,12 +252,14 @@ static void drum_note_on(track_t *t, voice_t *v)
     L->st = (int8_t)st;
     L->owner = (uint8_t)(i + 1u);                        /* (its last voice, if another, ends: drum_amp) */
     v->s[0] = (int32_t)lane;
+    if (drum_kit_plays(t->p[P_E0]) == DK_METAL)
+        v->vel = (uint8_t)drum_humanize(v->vel);
     v->env_out = v->vel * 258;                           /* the hit starts at its level (no ramp from 0) */
     v->env = 1 << 24;                                    /* the ADSR held at full from here, not from drum_amp:
                                                           * a key-off before the first block (zero-length MIDI
                                                           * notes) would end a fresh voice at env 0 in env_tick */
     dv_trigger(&L->v);
-    if (lane == DV_KICK)
+    if (lane == DV_KICK && drum_kick_heard(t))
         drum_kicks++;
     if (lane == DV_HATC && K[DV_HATO].v.live)            /* a closed hat chokes the open one */
         dv_choke(&K[DV_HATO].v);

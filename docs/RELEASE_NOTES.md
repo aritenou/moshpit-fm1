@@ -1,4 +1,4 @@
-MOSHPIT turns the M-VAVE FM-1 into a metal groovebox. It is a fork of [Felucca](https://github.com/hugelton/Felucca) v1.8.5 (GPL-3.0).
+MOSHPIT turns the M-VAVE FM-1 into a metal groovebox. It is a fork of [Felucca](https://github.com/hugelton/Felucca) v1.8.6 (GPL-3.0).
 
 **Not yet tested on a real FM-1.** Every build passes the host tests and the community tests (Adafruit's flasher rules, m-bootloader's package reader, the fm1-emu emulator on both flash chips). Before installing, download M-VAVE's stock firmware from m-vave.com so you can always go back.
 
@@ -22,6 +22,14 @@ MOSHPIT turns the M-VAVE FM-1 into a metal groovebox. It is a fork of [Felucca](
 - A demo song on first power-on (also in the browser emulator); the BLOOD theme; MOSHPIT's own startup screen and identity
 
 Source: https://github.com/aritenou/moshpit-fm1 (GPL-3.0). The plan and the known limits: `docs/PLAN.md`.
+
+## v0.3 changes
+
+- Felucca 1.8.6 merged: a project keeps the name of the User Bank sound on each track.
+- New: **PALM MUTE** (MENU > AUDIO, off by default): on AMP tracks, notes below velocity 112 are short and dark; accented steps ring open. Live keys play at velocity 100 by default, so they are muted too while it is on.
+- New: **TOM FILL** and **SNARE ROLL** in the BEAT library (the last beat of the pattern).
+- METAL KIT: unaccented hits vary slightly in strength.
+- Fixed: KICK DUCK no longer pumps the guitars for a kick you cannot hear (muted lane, muted track, LEVEL 0).
 
 ## v0.2 changes
 

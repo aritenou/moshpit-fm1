@@ -321,6 +321,7 @@ static __attribute__((noinline)) int perf_begin(uint32_t n)
     int32_t m;
     if (held & PF_BIT(PF_KILL))                     /* MOSHPIT: KILL is the four mutes at once (their 2.9 ms ramps) */
         held |= PF_MUTE;
+    drum_quiet = (uint8_t)((held >> PF_M1) & 15u);    /* MOSHPIT: (KICK DUCK: eng_drum.c) */
     if ((held & PF_BIT(PF_DIVE)) || perf_dive_q8) { /* MOSHPIT: DIVE: down 24 semitones a beat, up in 0.15 s */
         int32_t dn = (int32_t)(DIVE_Q8 * n / (beat_samples() ? beat_samples() : 1u)) + 1;
         int32_t up = (int32_t)(DIVE_Q8 * n / DIVE_UP) + 1;

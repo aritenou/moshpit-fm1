@@ -46,6 +46,7 @@
 static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 static uint32_t fm1_ticks(void) { return 0; }   /* (the 1.8.5 bsp's UAC steering clock; not used by the descriptors) */
 #pragma GCC diagnostic ignored "-Wint-to-pointer-cast"   /* SIE register macros (never touched here) */
+#define FELUCCA_UAC_CLOCK() 0u                  /* (the stream's clock: not used here) */
 #include "../firmware/bsp/chip/usb.c"
 #include "usb_desc_v10.h"
 static uint32_t ota_now_ms(void) { return 0; }

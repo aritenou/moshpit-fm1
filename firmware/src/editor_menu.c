@@ -41,6 +41,7 @@ static const uint8_t ED_MENU[][2] = {
                                                         * SYSTEM, from the next power-on (a FELUCCA_CPU2=0 build: 0..31) */
 #endif
     {MI_GLUE, 33},                                     /* MOSHPIT: GLUE OFF / ON, AUDIO (id 33: after 2ND CORE's 32) */
+    {MI_PALM, 34},                                     /* MOSHPIT: PALM MUTE OFF / ON, AUDIO */
 };
 #define ED_MENU_N NELEM(ED_MENU)
 

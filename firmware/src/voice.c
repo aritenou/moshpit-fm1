@@ -288,8 +288,26 @@ static void glide_set(track_t *t, voice_t *v, int glide)
     }
 }
 
+/* MOSHPIT PALM MUTE (MENU > AUDIO > PALM MUTE, off by default): on a track whose INSERT is AMP, a note softer than
+ * PALM_OPEN is muted: it dies away at once (tau ~30 ms, whatever SUS says) and goes darker into the clipping
+ * (fx.c ins_amp). Accented steps (127) and hard hits ring open. */
+#define PALM_OPEN 112u
+#define PALM_K 1566u                       /* a control tick's decay, Q16: 30 ms */
+static volatile uint8_t fx_palm;
+static uint8_t palm_v[NPART][NVOICE];      /* this voice's note is muted */
+static uint8_t palm_trk[NPART];            /* the track's newest note is muted (the darker input) */
+static void palm_note(const track_t *t, const voice_t *v)
+{
+    /* the note's velocity as played (m_vel: before UNISON scales it down); never a drum kit or another one-shot */
+    uint32_t k = (uint32_t)(t - trk) % NPART, m = fx_palm && t->p[P_ITYPE] == INS_AMP && !ENGINES[t->engine]->oneshot &&
+                                                  t->m_vel < PALM_OPEN;
+    palm_v[k][(uint32_t)(v - t->v) % NVOICE] = (uint8_t)m;
+    palm_trk[k] = (uint8_t)m;
+}
+
 static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int glide)
 {
+    palm_note(t, v);                                   /* MOSHPIT: PALM MUTE */
     const engine_t *e = ENGINES[t->engine];
     int sounding = v->active && v->stage != 0;
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2];
@@ -313,6 +331,8 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
         t->sp_alt ^= 1u;                                /* sounding voice keeps its side (no jump) */
     }                                                   /* sounding: the attack starts from the current level */
     e->note_on(t, v);
+    if (palm_v[(uint32_t)(t - trk) % NPART][(uint32_t)(v - t->v) % NVOICE])
+        v->env = 1 << 24;                               /* MOSHPIT: the pick attack at full, then the mute */
     if (sounding && !e->sampled) {                     /* retrigger / steal: keep phases and filter */
         v->ph[0] = ph0;                                 /* states (resetting them clicks) */
         v->ph[1] = ph1;
@@ -593,7 +613,8 @@ static int32_t env_tick(track_t *t, voice_t *v)
         }
         break;
     case 2:
-        v->env += mulq16(sus - v->env, T_ESYNC(t)[1]);
+        if (!palm_v[(uint32_t)(t - trk) % NPART][(uint32_t)(v - t->v) % NVOICE])
+            v->env += mulq16(sus - v->env, T_ESYNC(t)[1]);
         break;
     case 3:
         v->env -= mulq16(v->env, T_ESYNC(t)[2]);
@@ -611,6 +632,10 @@ static int32_t env_tick(track_t *t, voice_t *v)
     default:
         v->env = 0;
         break;
+    }
+    if ((v->stage == 1u || v->stage == 2u) && palm_v[(uint32_t)(t - trk) % NPART][(uint32_t)(v - t->v) % NVOICE]) {
+        v->stage = 2;                                   /* MOSHPIT: muted: no slow attack, straight down */
+        v->env -= mulq16(v->env, PALM_K);
     }
     return v->env >> 9;
 }
