@@ -6870,7 +6870,8 @@ static void tl_drum(void)
 static int test_metal_beats(void)
 {
     static const char *const NAME[] = {"BASIC BEAT", "BLAST BEAT", "HAMMER BLAST", "SKANK BEAT", "D-BEAT", "GALLOP",
-                                       "DOUBLE BASS", "BREAKDOWN", "NO RIFF: BACKBEAT", "BASIC BEAT"};
+                                       "DOUBLE BASS", "BREAKDOWN", "NO RIFF: BACKBEAT", "TOM FILL", "SNARE ROLL",
+                                       "BASIC BEAT"};
     uint32_t k, ok = 1;
     int bad = 0;
     ui_power_on();
@@ -6891,7 +6892,7 @@ static int test_metal_beats(void)
             ok &= tl_lanes_of(TSEL, DV_KICK) == 0x0CCDu && tl_lanes_of(TSEL, DV_SNARE) == 0x0100u &&
                   tl_lanes_of(TSEL, DV_TOM) == 0x8000u && tl_lanes_of(TSEL, DV_HATO) == 0x1111u;
     }
-    bad += check("  E4 BEAT pressed again: BLAST, HAMMER, SKANK, D-BEAT, GALLOP, DOUBLE BASS, BREAKDOWN, RIFF KICK, round to BASIC", ok);
+    bad += check("  E4 BEAT pressed again: BLAST, HAMMER, SKANK, D-BEAT, GALLOP, DOUBLE BASS, BREAKDOWN, RIFF KICK, TOM FILL, SNARE ROLL, round to BASIC", ok);
     btn_up(B_SEQ); frame();
     btn_down(B_SEQ); frame();
     tl_key(6);
@@ -8107,7 +8108,8 @@ static int test_click_menu(void)
     bad += check("MENU > AUDIO: CLICK OFF / REC / ON, CLICK LEVEL LOW / MID / HIGH, COUNT-IN OFF / 1 BAR / 2 BARS; OFF MID OFF by default", ok);
     hold(B_HOME);
     ui.menu_sel = MI_LOWCUT; ui.force = 1; ui_draw();
-    turn(EN_PRESET, 1); turn(EN_PRESET, 1); turn(EN_PRESET, 1);   /* (USB LEVEL, MOSHPIT's GLUE, CLICK) */
+    turn(EN_PRESET, 1); turn(EN_PRESET, 1); turn(EN_PRESET, 1); turn(EN_PRESET, 1);   /* (USB LEVEL, MOSHPIT's GLUE,
+                                                                 * PALM MUTE, CLICK) */
     ok = ui.menu_sel == MI_CLICK;
     turn(EN_K1, 1); ok &= click_mode == CLICK_REC;
     turn(EN_K2, 1); ok &= click_mode == CLICK_ON;
